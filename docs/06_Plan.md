@@ -1,0 +1,196 @@
+# 06 — Implementation Plan (atomic, sequential)
+
+> **Read order:** 6 of 6 · **This file is a living document. The coding agent MUST update it after every completed step** (see `CLAUDE.md`).
+> **Supersedes** the phase numbering in Business Spec §10 (that list stays a business reference). IDs here are authoritative.
+
+## How to use this plan
+1. Work **strictly in order**. Do not start `Pn-xx` while an earlier unchecked task exists, unless the task says `[parallel-ok]`.
+2. One task = one small commit (Conventional Commit, e.g. `feat(students): add repository (P8-04)`).
+3. A task is **done** only when its *Verify* condition passes **and** the Definition of Done (below) holds. Then: tick `[x]`, add the commit hash and date, append a line to the **Progress log**, update **Current pointer**.
+4. If a task is ambiguous, blocked or needs a decision (D-1…D-9), **stop**, write it under **Blockers**, and ask the Product Owner. Never guess scope; never build anything listed in PRD §6 Non-Goals.
+5. If you must deviate (different API, library issue), write the deviation in the **Decisions log** *before* coding it.
+
+## Definition of Done (every task)
+- [ ] Code + migration (if any) + tests written; `npm run lint`, `typecheck`, relevant tests pass locally.
+- [ ] For tenant data: RLS policy present, tenant-isolation test + permission test added.
+- [ ] Zod schemas live in `@sms/contracts`; OpenAPI regenerated; no `any`.
+- [ ] Loading/empty/error states + a11y checks for UI work (`03_UI_Spec.md`).
+- [ ] Audit events added for sensitive actions (TRD §3.5).
+- [ ] No secrets/PII in logs, fixtures or commits.
+- [ ] This plan updated.
+
+## Current pointer
+**Next task:** `P0-01` · **Last completed:** — · **Updated:** —
+
+## Blockers
+_(none)_
+
+## Decisions log
+| Date | ID | Decision / deviation | Reason |
+|---|---|---|---|
+| 2026-10-26 | ADR-001…012 | See TRD §11 | Initial architecture |
+
+## Progress log
+| Date | Task | Commit | Notes |
+|---|---|---|---|
+| | | | |
+
+---
+
+## P0 — Repository, toolchain, verification spikes
+- [ ] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`.
+- [ ] **P0-02** Add `.nvmrc` = Node 24 and `engines`. *Verify:* `node -v` major 24; CI will enforce.
+- [ ] **P0-03** Resolve all 🔒 versions from TRD §1 using `npm view <pkg> version` (inside the allowed range only); write `docs/VERSIONS.lock.md` (name, exact version, date). *Verify:* every ✅ row matches TRD exactly; Prisma trio all `7.10.1`.
+- [ ] **P0-04** Root ESLint 9 flat config + `typescript-eslint` + Prettier + `lint-staged` + `husky` pre-commit. *Verify:* intentionally bad file fails commit.
+- [ ] **P0-05** Add `gitleaks` pre-commit/CI config + `.gitleaks.toml`. *Verify:* a fake AWS key in a temp file is blocked.
+- [ ] **P0-06** `docker-compose.yml`: `postgres:18` (volume, healthcheck, `init/00-roles.sql` creating `sms_owner`,`sms_app`), `mailpit`, `minio` (+ bucket-init). Pin tags/digests. *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; MinIO console reachable.
+- [ ] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types.
+- [ ] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs.
+- [ ] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes.
+- [ ] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR.
+- [ ] **P0-11** Root `README.md` setup section (copy from Business Spec §16, updated for workspaces/compose/NestJS). *Verify:* a clean clone follows it successfully.
+- [ ] **P0-12** **Spike — Nest 12 + Zod:** prove `@Body({ schema })` with the Standard Schema pipe, Zod `.strict()` error mapping to `fieldErrors`, and OpenAPI generation from Zod. Record result + chosen approach in `docs/adr/003-validation.md`. *Verify:* a demo endpoint returns the standard error envelope on invalid input.
+- [ ] **P0-13** **Spike — DI under Vitest:** prove `@Inject(Token)` injection works in unit tests and e2e (Supertest) with ESM `.js` imports. Record in ADR. *Verify:* sample service test passes.
+- [ ] **P0-14** **Spike — Prisma 7 + NestJS ESM + adapter-pg:** generate client to `src/generated/prisma`, connect as `sms_app`, run a trivial query inside the tenant extension pattern (TRD §3.4). Record config in ADR-012. *Verify:* `SELECT current_setting('app.current_school_id', true)` inside the wrapped call returns the set value.
+
+## P1 — Database foundation & RLS
+- [ ] **P1-01** `prisma.config.ts` + `schema.prisma` datasource/generator; first migration enabling extensions (`btree_gist`, `pg_trgm`), `app` schema, functions (`current_school_id/user_id/platform_mode`, `set_updated_at`, `deny_mutation`, `next_number`). *Verify:* `migrate deploy` on an empty DB succeeds.
+- [ ] **P1-02** Enums from `05_Schema.md` §1 (+ mirrored in contracts). *Verify:* contract/Prisma enum consistency test passes.
+- [ ] **P1-03** Models: `users`, `password_credentials`, `oauth_accounts`, `auth_sessions`, `email_verification_otps`, `password_reset_tokens`, `oauth_flow_states`, `user_totp_credentials`, `user_recovery_codes` with constraints/indexes. *Verify:* migration applies; constraint tests (one active OTP/user).
+- [ ] **P1-04** Models: `schools`, `school_settings`, `school_memberships`, `user_invitations`, `number_sequences` (+ composite uniques). *Verify:* migration applies.
+- [ ] **P1-05** Roles/grants SQL (`sms_app`, REVOKEs) as migration; `init/00-roles.sql` for local. *Verify:* `sms_app` cannot `DROP TABLE`, `UPDATE audit_logs` (once exists).
+- [ ] **P1-06** Models: `audit_logs` (+ immutability trigger), `idempotency_keys`, `report_exports`. *Verify:* UPDATE/DELETE on `audit_logs` fails for both roles.
+- [ ] **P1-07** RLS SQL for all tenant tables created so far + special policies (§2.3). Reusable SQL helper to apply standard policy to a table name. *Verify:* RLS test suite (§2.4 items 1–3) passes.
+- [ ] **P1-08** `PrismaService` + `forTenant()` extension + `tenantTransaction()` helper; unit/integration tests for context set/clear and fail-closed behaviour. *Verify:* no context ⇒ 0 rows; ctx A cannot read B.
+- [ ] **P1-09** CI job `schema-drift` + allow-list file `docs/DATABASE.md` (custom objects). *Verify:* job passes; adding an unlisted index fails it.
+- [ ] **P1-10** Seed script scaffolding (`db:seed`, refuses in production) with two tenants + Super Admin. *Verify:* seed idempotent; second run no-ops.
+
+## P2 — Backend core infrastructure
+- [ ] **P2-01** Config module: Zod env schema (TRD §8), fail-fast boot, `.env.example`. *Verify:* missing var ⇒ process exits with clear message.
+- [ ] **P2-02** Pino logging with redaction + request-id middleware + `X-Request-Id`. *Verify:* log snapshot test shows no cookie/authorization/password.
+- [ ] **P2-03** Security middleware: Helmet, body-size limit, cookie-parser, CORS allowlist. *Verify:* disallowed origin gets no ACAO header; headers snapshot.
+- [ ] **P2-04** `AppError` + error codes (contracts) + `AllExceptionsFilter` + response envelope interceptor. *Verify:* unit tests for each status mapping; no stack in prod mode.
+- [ ] **P2-05** Pagination helper + `PageQuerySchema` + sort-allowlist + LIKE-escape util + cursor sign/verify. *Verify:* unit tests incl. malformed/forged cursor.
+- [ ] **P2-06** Request context (`nestjs-cls`) + decorators `@Public`, `@CurrentUser`, `@CurrentTenant`, `@RequirePermission`, `@Idempotent`, `@Audit`. *Verify:* decorator metadata tests.
+- [ ] **P2-07** `ThrottlerModule` with named limits (TRD §3.6) + `Retry-After`. *Verify:* 11th login attempt ⇒ 429.
+- [ ] **P2-08** Idempotency interceptor + `idempotency_keys` repo. *Verify:* same key+payload replays; different payload ⇒ 409; concurrent duplicates execute once.
+- [ ] **P2-09** `AuditService.record()` + `@Audit` interceptor. *Verify:* event row created with context; PII-free summary asserted.
+- [ ] **P2-10** Health: `/health/live`, `/health/ready` (DB ping, no details). *Verify:* DB down ⇒ 503 generic.
+- [ ] **P2-11** OpenAPI setup (dev-only `/api/docs`, CI export to `docs/openapi.json`). *Verify:* spec includes error envelope + pagination components.
+- [ ] **P2-12** Global route-security test: enumerate all routes; each is `@Public()` or has Session+Tenant+Permission guards. *Verify:* adding an unguarded route fails the test.
+- [ ] **P2-13** Scheduler module + `app.purge_expired()` cron with advisory lock. *Verify:* expired rows removed in integration test.
+
+## P3 — Authentication (backend)
+- [ ] **P3-01** Contracts: auth schemas (register, login, verify, resend, forgot, reset, me) + error codes. *Verify:* contract unit tests.
+- [ ] **P3-02** `MailService` (nodemailer; Mailpit in dev; test double in tests) + templates (OTP, reset, invite, password-changed) in `bn`/`en`. *Verify:* email captured in Mailpit; no OTP in logs.
+- [ ] **P3-03** Password service (Argon2id, policy, common-password list, dummy verify, rehash). *Verify:* unit tests incl. timing-shape test and policy cases.
+- [ ] **P3-04** OTP service (generate, HMAC, expiry, attempts, cooldown, single active, invalidate on resend). *Verify:* all §4.2 cases covered by tests.
+- [ ] **P3-05** Session service (create, hash, validate, slide, rotate, revoke one/all, reauth marker, CSRF secret). *Verify:* revoked/idle/absolute expiry tests.
+- [ ] **P3-06** `SessionGuard`, `CsrfGuard`, `VerifiedEmailGuard`, `GET /auth/csrf`. *Verify:* missing/invalid CSRF ⇒ 403; GET never mutates.
+- [ ] **P3-07** `POST /auth/register` — one transaction creating user, credential, school (`pending`), settings, membership, default grading scale, OTP; send email after commit; generic response. *Verify:* existing-email path indistinguishable (status/body/timing within tolerance).
+- [ ] **P3-08** `POST /auth/verify-email` + `POST /auth/resend-verification`. *Verify:* expired/used/locked/cooldown cases; success auto-creates session.
+- [ ] **P3-09** `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` (user, memberships, permissions). *Verify:* generic 401; unverified path; logout revokes server-side.
+- [ ] **P3-10** `POST /auth/forgot-password`, `POST /auth/reset-password` (+ revoke all sessions + notification email). *Verify:* token single-use; sessions dead after reset.
+- [ ] **P3-11** Google OIDC (`GET /auth/google`, `/callback`) with PKCE/state/nonce and linking rules. *Verify:* tampered state/nonce rejected; unverified Google email rejected; no auto-merge into unverified account.
+- [ ] **P3-12** Session management API: list, revoke one, revoke all others; password change endpoint (requires current password; revokes others). *Verify:* tests.
+- [ ] **P3-13** Auth abuse tests: rate limits, enumeration parity, OTP brute force, CSRF, cookie flags, CORS credentialed foreign origin. *Verify:* Business Spec §5.3 tests 3–5, 8, 9, 13 pass.
+- [ ] **P3-14** Super Admin bootstrap CLI `admin:create` + TOTP enrol/verify (if D-4 = yes). *Verify:* cannot be created via any HTTP route.
+
+## P4 — Frontend foundation & auth UI
+- [ ] **P4-01** `tokens.css` + theme cookie/no-flash script + fonts (`next/font`) per UI Spec. *Verify:* light/dark render; contrast unit test of token pairs.
+- [ ] **P4-02** `ui/` primitives batch 1: Button, TextField, PasswordField, Checkbox, Select, Label, FormField, Alert. *Verify:* Storybook-less component tests for all states + axe.
+- [ ] **P4-03** `ui/` batch 2: Dialog/ConfirmDialog, Toast (sonner), Skeleton, EmptyState, ErrorState, Tabs, StatusBadge, Avatar. *Verify:* focus-trap and Esc tests.
+- [ ] **P4-04** i18n setup (`next-intl`, `bn` default, `en`), message-key lint (no literals). *Verify:* switching locale updates UI; missing key fails test.
+- [ ] **P4-05** API client (CSRF, idempotency reuse, envelope, `ApiError`, global mapping) + `['me']` query + route `proxy.ts` guard. *Verify:* MSW tests for each mapping row in AppFlow §1.3.
+- [ ] **P4-06** App shell: Topbar, Sidebar (permission-aware), school switcher, theme toggle, skip link, idle-timeout modal. *Verify:* keyboard nav test; mobile drawer.
+- [ ] **P4-07** `/register` + `/verify-email` (OtpInput) + `/login` + Google button. *Verify:* Playwright: register → OTP (Mailpit API) → dashboard.
+- [ ] **P4-08** `/forgot-password`, `/reset-password`, `/auth/error`, `/select-school`, `/no-school`, `/suspended`, `/403`, `/404`, `/500`. *Verify:* Playwright for reset flow; token stripped from URL.
+- [ ] **P4-09** `/app/profile` (password change, sessions list/revoke, language, theme). *Verify:* e2e.
+
+## P5 — Tenants, users, memberships
+- [ ] **P5-01** Contracts + repo/service/controller: schools (`GET/PATCH /schools/current`), settings (`GET/PATCH` with version). *Verify:* tenant + permission tests.
+- [ ] **P5-02** `TenantGuard` + active school selection API (`POST /auth/active-school`) + suspended-school denial + membership cache-free checks. *Verify:* suspended school ⇒ 403 + sessions revoked.
+- [ ] **P5-03** Users list (paginated/search/filter/sort) `GET /users`. *Verify:* pagination contract tests.
+- [ ] **P5-04** Invitations: create/resend/revoke/accept (`app.find_invitation`), email, rules (no self-escalation, last-admin guard). *Verify:* expired/used/mismatch cases.
+- [ ] **P5-05** Role change / suspend / reactivate / remove (+ re-auth requirement, session revoke, audit). *Verify:* Business Spec §11 User/role criteria.
+- [ ] **P5-06** Tenant-isolation integration suite v1 (all endpoints so far) wired into CI as a required job. *Verify:* intentionally leaking query is caught.
+- [ ] **P5-07** FE: `/app/settings`, `/app/users` (list, invite dialog, role change with re-auth, suspend), `/accept-invite`. *Verify:* Playwright incl. blocked self-escalation.
+
+## P6 — Files (backend + FE component)
+- [ ] **P6-01** Contracts + models `file_assets`, `file_asset_variants` + RLS. *Verify:* RLS suite.
+- [ ] **P6-02** `StorageDriver` interface + local (private dir) + S3 (MinIO) drivers. *Verify:* contract tests run against both.
+- [ ] **P6-03** Upload endpoint: streaming limit, temp file, magic-byte detection, allowlist, size/pixel limits, status machine, rate limit, quota. *Verify:* renamed `.exe`/SVG/HTML/oversized/corrupt/zip-bomb-ish files rejected with 413/415/422.
+- [ ] **P6-04** Image pipeline (`sharp`): orient, strip EXIF/GPS, resize, WebP/JPEG, variants. *Verify:* output has no EXIF/GPS; dimensions bounded.
+- [ ] **P6-05** Authorised download/preview + signed URL option + `nosniff`/`attachment` headers; delete; audit events. *Verify:* cross-tenant ID ⇒ 404; guessed key impossible.
+- [ ] **P6-06** Orphan/expired cleanup cron + metadata/storage consistency on failures. *Verify:* forced failure leaves no orphan.
+- [ ] **P6-07** FE `FileDropzone` (state machine §6 of AppFlow) with `browser-image-compression` + progress/cancel/retry. *Verify:* component tests for every state; Playwright upload.
+
+## P7 — Academic structure
+- [ ] **P7-01** Models + RLS: `academic_years`, `classes`, `sections`, `subjects`, `class_subjects`. *Verify:* overlap/current-year constraints tested.
+- [ ] **P7-02** CRUD APIs + deactivate-not-delete + referenced-record protection + set-current-year. *Verify:* Business Spec §11 + tenant/permission tests.
+- [ ] **P7-03** FE four small screens with dialogs. *Verify:* e2e create → deactivate; delete hidden when referenced.
+
+## P8 — Students, teachers, admissions, promotion
+- [ ] **P8-01** Models + RLS: `students`, `guardians`, `student_guardians`, `student_enrollments`, `teachers`, `teacher_assignments` (+ trigram indexes). *Verify:* constraint tests (one active enrollment/year, one primary guardian).
+- [ ] **P8-02** `number_sequences` student-code generation (D-9 format). *Verify:* concurrent creates produce unique codes.
+- [ ] **P8-03** Students API: list (search/filter/sort/page), detail, create (with guardians + enrollment), update (version), deactivate; duplicate-suspect detection endpoint. *Verify:* search+filter+sort+page combined test; teacher scope restricted to assignments.
+- [ ] **P8-04** Photo link endpoints (`POST /students/:id/photo`, teachers). *Verify:* cross-tenant file rejected.
+- [ ] **P8-05** Teachers API + assignments API. *Verify:* assignments gate teacher access in a test.
+- [ ] **P8-06** Admissions API + status machine + approve-to-student transaction. *Verify:* illegal transitions ⇒ 409; approval atomic.
+- [ ] **P8-07** Promotion preview + execute (single transaction, idempotent, per-student results, history preserved). *Verify:* repeat with same key ⇒ no duplicates; failure rolls back all.
+- [ ] **P8-08** FE students list/new/edit/detail (+duplicate dialog, guardians, photo). *Verify:* Playwright; URL state survives refresh.
+- [ ] **P8-09** FE teachers list/new/detail + assignments tab. *Verify:* e2e.
+- [ ] **P8-10** FE admissions list/detail/approve + promotions wizard. *Verify:* e2e preview → execute → results.
+- [ ] **P8-11** *(optional, only if PO enables)* Student CSV import preview/confirm. *Verify:* row-wise errors; limits; audit.
+
+## P9 — Attendance
+- [ ] **P9-01** Models + RLS: `attendance_sessions`, `attendance_records` (+ unique constraints). *Verify:* duplicate session/record blocked at DB.
+- [ ] **P9-02** APIs: create/open session, bulk upsert records, finalize, reopen (admin, reason), list, summary. *Verify:* edit-window rules (D-5); teacher scope; edits after finalize audited.
+- [ ] **P9-03** Summary/percentage service (cancelled-session policy from settings). *Verify:* deterministic unit tests.
+- [ ] **P9-04** FE `/app/attendance` list + `/take` (mark-all-present, live counts, 44 px targets, retry banner) + session detail. *Verify:* Playwright on a 360 px viewport; <60 s flow timing logged.
+
+## P10 — Fees & payments
+- [ ] **P10-01** Models + RLS: fee types/structures/invoices/payments/allocations + `invoice_balances` view + CHECKs + REVOKE DELETE. *Verify:* constraint tests (discount≤due, verifier rule, delete denied).
+- [ ] **P10-02** Fee setup + invoice CRUD/generate-for-class (preview + idempotent) + void. *Verify:* regenerate ⇒ no duplicates.
+- [ ] **P10-03** Receipt/invoice numbering via `next_number`. *Verify:* concurrency test.
+- [ ] **P10-04** Record payment (idempotent) + verify/reject (segregation, setting override) + allocation on verify (row locks) + void/reversal. *Verify:* balances correct across partial/over/void sequences; unauthorised verify ⇒ 403.
+- [ ] **P10-05** Lists with filters (invoices, payments) incl. server-computed outstanding. *Verify:* totals match detail rows.
+- [ ] **P10-06** Audit coverage for all finance actions. *Verify:* Business Spec §5.3 test 10.
+- [ ] **P10-07** FE fee setup, invoices list/detail, payments list/detail with state-based actions + printable receipt. *Verify:* e2e record → verify → balance update; print stylesheet snapshot.
+
+## P11 — Exams & results
+- [ ] **P11-01** Models + RLS: grading scales/bands, exams, exam_subjects, exam_marks (+trigger), exam_results, result_corrections. *Verify:* band-overlap exclusion; marks>max rejected by DB.
+- [ ] **P11-02** Exam CRUD + status machine; grading-scale management. *Verify:* illegal transitions rejected.
+- [ ] **P11-03** Marks entry (bulk/row, version, teacher assignment scope, absent/withheld). *Verify:* scope + validation tests.
+- [ ] **P11-04** Result calculation service (deterministic, rounding policy, snapshot) + preview + publish. *Verify:* golden-file calculation tests.
+- [ ] **P11-05** Published-result correction workflow (reason, old→new, audit, recalc). *Verify:* direct edit after publish impossible.
+- [ ] **P11-06** Results list API. *Verify:* pagination/filter/sort tests.
+- [ ] **P11-07** FE exams list/detail, marks grid (keyboard nav, autosave, conflicts), results list, publish/correct dialogs. *Verify:* e2e.
+
+## P12 — Notices, dashboard, audit viewer
+- [ ] **P12-01** Models + RLS: notices, notice_audience, notice_reads. *Verify:* RLS suite.
+- [ ] **P12-02** Notice CRUD/publish/schedule + `GET /notices/feed` (cursor, audience authorization) + attachments via files. *Verify:* cursor stability with identical timestamps; no unauthorised item ever returned.
+- [ ] **P12-03** `GET /dashboard/summary` (aggregate, role-aware) + `GET /dashboard/activity` (cursor). *Verify:* teacher can't see finance numbers.
+- [ ] **P12-04** `GET /audit-logs` cursor + filters; access audited. *Verify:* scope tests; teacher sees only own actions.
+- [ ] **P12-05** FE reusable `InfiniteFeed` (IntersectionObserver + Load more + end/error/retry + dedupe + windowing). *Verify:* tests for rapid scroll, retry keeps items, filter reset.
+- [ ] **P12-06** FE notices feed/composer, dashboard, audit-logs page. *Verify:* e2e.
+
+## P13 — Reports & exports
+- [ ] **P13-01** Report queries (students, attendance summary, fee collection/outstanding, results summary) with filters; totals reconcile with detail. *Verify:* consistency tests.
+- [ ] **P13-02** CSV exporter (formula-injection prefix, BOM, locale-neutral values, row limit, streaming) + `report_exports` + audit + idempotent create. *Verify:* hostile cell values neutralised; limit enforced; unauthorised export blocked.
+- [ ] **P13-03** FE reports page (preview, filters, export confirm, history). *Verify:* e2e.
+
+## P14 — Platform administration
+- [ ] **P14-01** Platform APIs: list/approve/suspend/archive schools; users search; cross-tenant audit feed; support mode (read-only RLS policies, banner header) — all audited. *Verify:* support mode cannot write tenant data; suspension revokes sessions.
+- [ ] **P14-02** FE `/platform/*` pages. *Verify:* e2e with Super Admin; blocked for others.
+
+## P15 — Hardening, QA, release
+- [ ] **P15-01** Full Business Spec §5.3 security acceptance suite + TRD S-01…S-20 mapping table in `docs/SECURITY.md`. *Verify:* all pass.
+- [ ] **P15-02** Role/permission matrix test generated from `ROLE_PERMISSIONS` × all endpoints. *Verify:* matrix green.
+- [ ] **P15-03** Playwright critical journeys (register→verify→setup→student→attendance→invoice→payment→verify→exam→publish→notice→export) + axe on every screen. *Verify:* zero serious/critical a11y violations.
+- [ ] **P15-04** OWASP ZAP baseline on staging; Trivy; `npm audit` gate; dependency review. *Verify:* no High/Critical open.
+- [ ] **P15-05** Performance check: 10k students seed; list p95 ≤ 300 ms; add/adjust indexes. *Verify:* k6 report saved.
+- [ ] **P15-06** Dockerfiles (non-root, minimal) for both apps; production config checklist (HTTPS, cookies, CORS, proxy trust, topology ADR-010). *Verify:* staging stack boots from images.
+- [ ] **P15-07** Backup/restore rehearsal + runbook (`docs/RUNBOOK.md`: migrations, rollback, secret rotation, incident steps). *Verify:* restore into clean DB; app boots.
+- [ ] **P15-08** Final docs: `API.md` (from OpenAPI), `DATABASE.md`, `SECURITY.md`, `TEST-PLAN.md`, known limitations. *Verify:* Business Spec §15 deliverables checklist complete.
+- [ ] **P15-09** Staging UAT sign-off and release checklist; tag `v1.0.0`. *Verify:* PO approval recorded in Decisions log.
