@@ -20,25 +20,29 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-01` · **Last completed:** — · **Updated:** —
+**Next task:** `P0-02` · **Last completed:** `P0-01` · **Updated:** 2026-11-11
 
 ## Blockers
-_(none)_
+| Date | Blocker | Needed from |
+|---|---|---|
+| 2026-11-11 | Local Node.js is **v26.11.1** but TRD §1.1 locks Node **24.x LTS** (`>=24.19.0 <25`, ADR-008). P0-02 adds `.nvmrc` + `engines` + `engine-strict=true`, after which `npm install` will hard-fail on this machine. PO decision needed: install/switch to Node 24 LTS locally (nvm-windows/fnm), or approve an ADR deviation for Node 26 (requires native-dep verification per ADR-008). | Product Owner (before P0-02) |
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
 |---|---|---|---|
 | 2026-10-26 | ADR-001…012 | See TRD §11 | Initial architecture |
+| 2026-11-11 | WF-01 | `docs/06_Plan.md` is updated in a **separate commit after** the code commit (replaces the AGENTS.md/CLAUDE.md "same commit" rule) | Plan tick needs the code commit hash — PO directive 2026-11-11 |
+| 2026-11-11 | WF-02 | Idempotency-Key required **only** for payment create, invoice generation, promotion execute, export create; audit covers **all** sensitive actions | Confirms TRD §3.5; supersedes broader AGENTS.md wording — PO directive 2026-11-11 |
 
 ## Progress log
 | Date | Task | Commit | Notes |
 |---|---|---|---|
-| | | | |
+| 2026-11-11 | P0-01 | e82a350 | Root `package.json` (workspaces), `.gitignore`, `.editorconfig`, `.npmrc` (save-exact, engine-strict); `npm install` clean, lockfile committed |
 
 ---
 
 ## P0 — Repository, toolchain, verification spikes
-- [ ] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`.
+- [x] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`. — ✅ 2026-11-11 e82a350
 - [ ] **P0-02** Add `.nvmrc` = Node 24 and `engines`. *Verify:* `node -v` major 24; CI will enforce.
 - [ ] **P0-03** Resolve all 🔒 versions from TRD §1 using `npm view <pkg> version` (inside the allowed range only); write `docs/VERSIONS.lock.md` (name, exact version, date). *Verify:* every ✅ row matches TRD exactly; Prisma trio all `7.10.1`.
 - [ ] **P0-04** Root ESLint 9 flat config + `typescript-eslint` + Prettier + `lint-staged` + `husky` pre-commit. *Verify:* intentionally bad file fails commit.
