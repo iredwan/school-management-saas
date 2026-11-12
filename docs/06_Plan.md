@@ -25,7 +25,7 @@
 ## Blockers
 | Date | Blocker | Needed from |
 |---|---|---|
-| ~~2026-11-12~~ — | **RESOLVED 2026-11-12:** Docker Desktop 4.99.0 (engine 29.9.3) + Compose v5.7.0 installed and verified (`docker version` client+server and `docker compose version` both exit 0). P0-06 resumes. | — |
+| 2026-11-12 | **MinIO images unavailable from public registries.** Evidence: `docker pull minio/minio:latest` → "repository does not exist"; Docker Hub API → **404 for `minio/minio` and `minio/mc`** (repos removed); `quay.io/minio/*:latest` anonymous pull → **401 UNAUTHORIZED**; min.io container docs now promote commercial **AIStor**. Per P0-06 rule (2026-11-12) no alternative may be self-selected. Options for PO: **(A)** use MinIO's official current distribution channel (PO registers/verifies licensing, then pins tag+digest), **(B)** TRD amendment to dev-deploy another S3-compatible store — `chrislusf/seaweedfs` verified available (Apache-2.0, active; manifest probe only, not chosen) + ADR, **(C)** proceed with `STORAGE_DRIVER=local` (TRD §3.5 local driver) so P0-07…P0-09 progress; MinIO/S3 wiring + P6 contract tests deferred until PO decides. Already verified & pulled (not blocked): `postgres:18@sha256:e3d24f69…`, `axllent/mailpit:v1.33.1@sha256:aef2aacc…`. | Product Owner (P0-06 resumes after choice) |
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
