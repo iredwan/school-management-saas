@@ -23,7 +23,9 @@
 **Next task:** `P0-06` · **Last completed:** `P0-05` · **Updated:** 2026-11-12
 
 ## Blockers
-_(none)_
+| Date | Blocker | Needed from |
+|---|---|---|
+| 2026-11-12 | Docker is **not installed** on this machine (`docker`/`docker compose` not on PATH; no Docker Desktop program directory; no uninstall registry entry). P0-06 (postgres:18 + mailpit + minio compose stack, digest-pinned images, verify suite) cannot start. PO decision needed: install **Docker Desktop for Windows** (WSL2 backend) and start it, then P0-06 resumes. Alternative (Docker Engine in WSL2 without Desktop) also acceptable. | Product Owner (before P0-06 resumes) |
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
