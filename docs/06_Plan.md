@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-06` · **Last completed:** `P0-05` · **Updated:** 2026-11-12
+**Next task:** `P0-07` · **Last completed:** `P0-06` · **Updated:** 2026-11-12
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -39,6 +39,8 @@
 | 2026-11-12 | WF-07 | TRD §1.5 rule 6 added: no dependency version younger than **14 npm-publish days** may be used (supply-chain protection) | PO directive 2026-11-12; formalizes the P0-03 cutoff (WF-05) as a standing policy |
 | 2026-11-12 | WF-08 | eslint 9.x is upstream-EOL; ESLint 10 migration will be re-evaluated at P0-09 after verifying ESLint 10 support (dependency verification, per ADR-008 practice) | PO directive 2026-11-12 |
 | 2026-11-12 | **ADR-013** | MinIO community image is gone (Docker Hub 404) and went commercial (AIStor); **dev compose has no S3 service**; dev runs on `STORAGE_DRIVER=local`; the dev S3 emulator will be chosen by a separate ADR before P6-02 via new task **P6-01b** (candidate: SeaweedFS, Apache-2.0; final call after production provider **D-7** is known) | PO decision 2026-11-12, option (C); full text `docs/adr/013-dev-storage-without-s3-emulator.md` |
+| 2026-11-12 | WF-10 | Local Postgres databases created by `init/00-roles.sh`: **`sms_dev`** and **`sms_test`**, both `OWNER sms_owner` | P0-06 PO rule: agent picks the names and records them |
+| 2026-11-12 | WF-11 | All dev compose services use `restart: unless-stopped` so services come up automatically on the dev machine — **dev compose only, never a production configuration** | P0-06 PO rule |
 
 ## Progress log
 | Date | Task | Commit | Notes |
@@ -49,6 +51,7 @@
 | 2026-11-11 | P0-03 | 8e00240 | All 🔒 rows resolved into `docs/VERSIONS.lock.md` with publish dates; ✅ rows verified verbatim (nestjs 12.1.1 quartet, prisma trio 7.10.1, zod 4.6.7, tailwind 4.3.3, react-query 5.105.0, next 16.3.8); Nest-12 peer evidence for @nestjs/config, swagger, throttler, schedule, nestjs-cls; only `npm view` used |
 | 2026-11-12 | P0-04 | 1daa765 | ESLint 9.39.5 flat config (type-aware off until tsconfigs exist), prettier 3.9.10, lint-staged 17.6.0, husky 9.1.7, typescript 6.0.3 — all exact from `docs/VERSIONS.lock.md`; peer check passed (typescript-eslint peers allow eslint ^9 + TS <6.1); integrity proof: bad.ts (`any` ×2, unused var) blocked by pre-commit, exit 1, no `--no-verify`; `npm audit --omit=dev` = 0 gate clean (7 moderate are dev-only); note: eslint 9.x is upstream-EOL but locked by TRD/PO; npm's `-w .` unsupported until workspaces exist, used plain root install |
 | 2026-11-12 | P0-05 | 01279fe | gitleaks 8.30.1 (binary present locally; version recorded in VERSIONS.lock.md §9); `.gitleaks.toml` extends default rules; pre-commit runs documented `gitleaks git --pre-commit --staged -v` (read from this version's `--help`; old `protect` subcommand is gone) and fails loudly if binary missing; verify: fake AWS key commit blocked (rule generic-api-key, exit 1), key absent from all history (`git log -p --all` + pickaxe -S: none); P0-10 note added: CI runs pinned binary, not gitleaks-action |
+| 2026-11-12 | P0-06 | 565cb8b | Compose (postgres+mailpit only, ADR-013): images pinned `postgres:18@sha256:e3d24f69…` (PG_VERSION 18.6; volume `/var/lib/postgresql` verified by image inspection) and `axllent/mailpit:v1.33.1@sha256:aef2aacc…`; all ports 127.0.0.1; `init/00-roles.sh` (LF) creates `sms_owner`/`sms_app` + DBs `sms_dev`/`sms_test` from env-only passwords; `.env.example` placeholders + `STORAGE_DRIVER=local` + `S3_*`; verify: both services healthy, Mailpit HTTP 200, sms_app rolsuper/rolbypassrls=f/f, CREATE TABLE denied (permission denied for schema public), `down -v` → roles recreated + marker gone (init re-runs) |
 
 ---
 
@@ -58,7 +61,7 @@
 - [x] **P0-03** Resolve all 🔒 versions from TRD §1 using `npm view <pkg> version` (inside the allowed range only); write `docs/VERSIONS.lock.md` (name, exact version, date). *Verify:* every ✅ row matches TRD exactly; Prisma trio all `7.10.1`. — ✅ 2026-11-11 8e00240
 - [x] **P0-04** Root ESLint 9 flat config + `typescript-eslint` + Prettier + `lint-staged` + `husky` pre-commit. *Verify:* intentionally bad file fails commit. — ✅ 2026-11-12 1daa765
 - [x] **P0-05** Add `gitleaks` pre-commit/CI config + `.gitleaks.toml`. *Verify:* a fake AWS key in a temp file is blocked. — ✅ 2026-11-12 01279fe
-- [ ] **P0-06** `docker-compose.yml`: `postgres:18` (named volume at the PG18 path, `pg_isready` healthcheck, `init/00-roles.sh` creating `sms_owner`/`sms_app` + dev & test DBs) and `mailpit`; images pinned `tag@sha256`; ports bound to `127.0.0.1`; `.env.example` with placeholders, `STORAGE_DRIVER=local` and `S3_*` placeholders. **No S3 emulator service (ADR-013).** *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; `sms_app` role checks (`rolsuper`/`rolbypassrls` false, `CREATE TABLE` denied); init re-runs after `down -v`.
+- [x] **P0-06** `docker-compose.yml`: `postgres:18` (named volume at the PG18 path, `pg_isready` healthcheck, `init/00-roles.sh` creating `sms_owner`/`sms_app` + dev & test DBs) and `mailpit`; images pinned `tag@sha256`; ports bound to `127.0.0.1`; `.env.example` with placeholders, `STORAGE_DRIVER=local` and `S3_*` placeholders. **No S3 emulator service (ADR-013).** *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; `sms_app` role checks (`rolsuper`/`rolbypassrls` false, `CREATE TABLE` denied); init re-runs after `down -v`. — ✅ 2026-11-12 565cb8b
 - [ ] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types.
 - [ ] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs.
 - [ ] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes.
