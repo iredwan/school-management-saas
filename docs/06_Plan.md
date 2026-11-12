@@ -35,6 +35,7 @@ _(none)_
 | 2026-11-11 | WF-05 | Version-lock method: `npm view` only (no installs); `latest` tag not trusted — newest stable resolved **inside the TRD range** with publish date ≤ 14 days; prereleases excluded; Nest-12 peer evidence recorded | PO directive 2026-11-11 (P0-03 rules) |
 | 2026-11-11 | WF-06 | Upload parser: **multer 2.5.0** chosen over `busboy` (both TRD §1.2-allowed); integrates with Nest platform-express `FileInterceptor` + size limits | Either option allowed by TRD; plan rule "log deviations before coding" |
 | 2026-11-12 | WF-07 | TRD §1.5 rule 6 added: no dependency version younger than **14 npm-publish days** may be used (supply-chain protection) | PO directive 2026-11-12; formalizes the P0-03 cutoff (WF-05) as a standing policy |
+| 2026-11-12 | WF-08 | eslint 9.x is upstream-EOL; ESLint 10 migration will be re-evaluated at P0-09 after verifying ESLint 10 support (dependency verification, per ADR-008 practice) | PO directive 2026-11-12 |
 
 ## Progress log
 | Date | Task | Commit | Notes |
