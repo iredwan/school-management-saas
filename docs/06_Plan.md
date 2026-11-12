@@ -34,6 +34,7 @@ _(none)_
 | 2026-11-11 | WF-03 | Local development uses **Node 24 LTS**; Node 26 may be considered later only after verifying dependencies (sharp, argon2, Prisma) per ADR-008 | PO decision 2026-11-11; resolves the Node-version blocker |
 | 2026-11-11 | WF-05 | Version-lock method: `npm view` only (no installs); `latest` tag not trusted — newest stable resolved **inside the TRD range** with publish date ≤ 14 days; prereleases excluded; Nest-12 peer evidence recorded | PO directive 2026-11-11 (P0-03 rules) |
 | 2026-11-11 | WF-06 | Upload parser: **multer 2.5.0** chosen over `busboy` (both TRD §1.2-allowed); integrates with Nest platform-express `FileInterceptor` + size limits | Either option allowed by TRD; plan rule "log deviations before coding" |
+| 2026-11-12 | WF-07 | TRD §1.5 rule 6 added: no dependency version younger than **14 npm-publish days** may be used (supply-chain protection) | PO directive 2026-11-12; formalizes the P0-03 cutoff (WF-05) as a standing policy |
 
 ## Progress log
 | Date | Task | Commit | Notes |

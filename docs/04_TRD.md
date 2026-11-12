@@ -70,6 +70,7 @@
 3. Agent must **never** run `npm update`, `npm audit fix --force`, `npx <tool>@latest init`, or `npm i <pkg>` without a version for framework-critical packages.
 4. Security patches (patch-level) may be applied by Dependabot PRs; any minor/major bump = separate PR + ADR line in `06_Plan.md` "Decisions log".
 5. Every added dependency needs a one-line justification in the PR; prefer the platform/standard library.
+6. **Fresh-version rule:** never use a package version that was published less than 14 days ago (supply-chain protection). Resolve the newest stable version whose npm publish date is at least 14 days old; `docs/VERSIONS.lock.md` records the publish dates (see Decisions log WF-05, WF-07).
 
 ---
 
