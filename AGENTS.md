@@ -46,7 +46,7 @@ See `docs/06_Plan.md`. In short: tests + lint + typecheck green, tenant-isolatio
 
 ## 6. Useful commands
 `npm run dev` (compose + both apps) · `npm run lint` · `npm run typecheck` · `npm test` · `npm run test:e2e` · `npm run prisma:migrate:dev -w backend` · `npm run prisma:generate -w backend` · `npm run db:seed -w backend` (dev/test only) · `npm run openapi:export -w backend`.
-Local services: Postgres (compose), Mailpit UI `http://localhost:8025`, MinIO console (compose output). Backend `:4000`, frontend `:3000`.
+Local services: Postgres (compose), Mailpit UI `http://localhost:8025`. No S3 emulator in dev — `STORAGE_DRIVER=local` (ADR-013). Backend `:4000`, frontend `:3000`.
 
 ## 7. Reporting style
 Be concise. After each task report: task ID, what changed, how verified, and the next task. Surface risks early. Never claim a task is done without having run its Verify step.

@@ -106,7 +106,7 @@
 | Security headers | Helmet | Backend response headers |
 | Rate limit | `@nestjs/throttler` | Auth ও sensitive endpoints-এ; একাধিক instance চললে shared store (যেমন PostgreSQL/Redis) |
 | Logging | Pino বা structured console logger | Secret/OTP/password log করা যাবে না |
-| Local dev infra | Docker Compose | PostgreSQL, Mailpit (SMTP test), MinIO (S3-compatible) |
+| Local dev infra | Docker Compose | PostgreSQL, Mailpit (SMTP test); **MinIO নেই — dev-এ S3 সার্ভিস নেই, `STORAGE_DRIVER=local` (ADR-013)** |
 | i18n | `next-intl` বা সমতুল্য | UI string hard-code নয় (দেখুন D-3) |
 
 **Version policy:** প্রকল্প শুরুতে compatible stable versions নির্বাচন করে
@@ -174,7 +174,7 @@ school-management-saas/
 │   ├── TEST-PLAN.md
 │   ├── RUNBOOK.md
 │   └── adr/                     # Architecture Decision Records
-├── docker-compose.yml           # শুধু local development (Postgres, Mailpit, MinIO)
+├── docker-compose.yml           # শুধু local development (Postgres, Mailpit; MinIO নেই — ADR-013)
 ├── .editorconfig
 ├── .gitignore
 ├── .nvmrc
@@ -640,6 +640,7 @@ public production deployment-এর আগে ঝুঁকির ভিত্ত
 #### Storage, validation ও privacy
 
 - Storage abstraction তৈরি করতে হবে যাতে development-এ private local storage এবং production-এ private S3-compatible object storage (যেমন self-hosted MinIO বা নির্বাচিত provider) ব্যবহার করা যায়। Provider নির্দিষ্ট না হওয়া পর্যন্ত কোনো paid service বাধ্যতামূলক নয়।
+- **ADR-013 নোট:** dev compose-এ কোনো S3 সার্ভিস নেই — dev চলে `STORAGE_DRIVER=local`-এ; dev S3 emulator পৃথক ADR-তে (P6-01b) নির্বাচিত হবে।
 - Storage bucket/directory private থাকবে। File key random/unguessable হবে; user-supplied filename path হিসেবে ব্যবহার করা যাবে না। Original display filename শুধু sanitized metadata হিসেবে রাখা যেতে পারে।
 - Default allowlist: JPG/JPEG, PNG, WebP, PDF; DOCX কেবল প্রয়োজন হলে। SVG, HTML, script, executable ও archive default-এ নিষিদ্ধ।
 - Default max upload size 5 MB; image processing-এর আগে image-এর compressed size ও decoded pixel/dimension limit আলাদাভাবে enforce করতে হবে। Limit environment/config দিয়ে পরিবর্তনযোগ্য হবে।
@@ -1056,7 +1057,7 @@ review করতে হবে।
 -   [ ] `P0-04`: `.gitignore` ও safe `.env.example` তৈরি।
 -   [ ] `P0-05`: Frontend/backend README এবং root README তৈরি।
 -   [ ] `P0-06`: CI-তে lint + typecheck + test command যোগ।
--   [ ] `P0-07`: `docker-compose.yml` (PostgreSQL, Mailpit, MinIO) — শুধু local development।
+-   [ ] `P0-07`: `docker-compose.yml` (PostgreSQL, Mailpit; MinIO নেই — ADR-013) — শুধু local development।
 -   [ ] `P0-08`: pre-commit hook (lint-staged + secret scan) এবং `.nvmrc`/`engines` pin।
 -   **Done when:** clean clone থেকে documented command-এ app run এবং
     checks pass করে।
@@ -1379,7 +1380,7 @@ provider details.
 git clone <repository-url>
 cd school-management-saas
 
-# 2. Local infrastructure চালু করুন (PostgreSQL, Mailpit, MinIO)
+# 2. Local infrastructure চালু করুন (PostgreSQL, Mailpit; MinIO নেই — ADR-013)
 docker compose up -d
 
 # 3. Backend

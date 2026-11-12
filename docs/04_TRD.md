@@ -15,7 +15,7 @@
 | npm | the version bundled with Node 24 | 🔒 | npm workspaces. Always `npm ci` in CI, never `npm install` |
 | TypeScript | **6.0.x–6.x** (`^6.0.0`) | ✅ NestJS 12 tooling requires ≥ 6.0 | TypeScript 7 (native) is **forbidden** until NestJS CLI supports it |
 | PostgreSQL | **18.x** (≥ 18.6) | ✅ 18.6 (Oct 2026) | Uses native `uuidv7()`, `NULLS NOT DISTINCT`, `security_invoker` views, `btree_gist`, `pg_trgm`, `citext` |
-| Docker images (dev only) | `postgres:18`, `axllent/mailpit`, `minio/minio` | 🔒 pin tag + digest at `P0-06` | Not for production |
+| Docker images (dev only) | `postgres:18`, `axllent/mailpit` | 🔒 pin tag + digest at `P0-06` | Not for production. **No S3 emulator in dev — `STORAGE_DRIVER=local` (ADR-013);** a dev S3 emulator is decided by ADR before P6-01b, production provider by D-7 |
 
 ### 1.2 Backend (`backend/`)
 
@@ -80,7 +80,7 @@
 school-management-saas/
 ├── AGENTS.md  CLAUDE.md  .cursorrules  .cursor/rules/project.mdc  README.md  .nvmrc  .npmrc  .editorconfig  .gitignore
 ├── package.json                 # workspaces: ["packages/*","backend","frontend"]
-├── docker-compose.yml           # dev only: postgres, mailpit, minio
+├── docker-compose.yml           # dev only: postgres, mailpit (no S3 emulator; ADR-013)
 ├── .github/workflows/ci.yml
 ├── docs/ (01..06 files, adr/, VERSIONS.lock.md, API.md generated)
 ├── packages/
@@ -214,7 +214,7 @@ Multi-statement business operations use `db.tenantTransaction(ctx, async (tx) =>
 |---|---|---|
 | **Google Identity (OIDC)** | Sign-in | Discovery doc `https://accounts.google.com/.well-known/openid-configuration`; scopes `openid email profile`; exact redirect URI allowlist; secret only in backend env |
 | **SMTP provider** (any; Mailpit locally) | Verification OTP, password reset, invitations | Credentials in env only; SPF/DKIM/DMARC on production sender domain; failures return generic message; check provider free-tier limits before choosing (D-7) |
-| **S3-compatible object storage** (MinIO locally; production provider TBD, D-7) | Private file storage | Private bucket; no public ACL; keys random; least-privilege access key |
+| **S3-compatible object storage** (production provider TBD, D-7) | Private file storage | Private bucket; no public ACL; keys random; least-privilege access key. **Dev compose provides no S3 service (ADR-013): dev runs `STORAGE_DRIVER=local`;** a dev emulator is chosen by ADR at P6-01b |
 | *(none else)* | — | **No payment gateway, SMS, analytics, error-tracking SaaS or CDN in MVP.** Any addition requires a PRD change |
 
 ---
