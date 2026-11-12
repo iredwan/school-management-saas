@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+
+: "${POSTGRES_USER:?POSTGRES_USER is required}"
+: "${SMS_OWNER_PASSWORD:?SMS_OWNER_PASSWORD is required}"
+: "${SMS_APP_PASSWORD:?SMS_APP_PASSWORD is required}"
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<EOSQL
+CREATE ROLE sms_owner LOGIN PASSWORD '$SMS_OWNER_PASSWORD';
+CREATE ROLE sms_app LOGIN PASSWORD '$SMS_APP_PASSWORD' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+EOSQL
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+  -c "CREATE DATABASE sms_dev OWNER sms_owner" \
+  -c "CREATE DATABASE sms_test OWNER sms_owner"

@@ -119,7 +119,8 @@ Additional: `@hookform/resolvers` 6.0.2 peer `"zod": "^3.25.0 || ^4.0.0"` → Zo
 
 | Item | Locked when | Note |
 |---|---|---|
-| `postgres:18` (≥ 18.6), `axllent/mailpit`, `minio/minio` images | P0-06 | Pin tag **+ digest** in `docker-compose.yml` (TRD §1.1 🔒) |
+| Dev Compose images `postgres:18`, `axllent/mailpit` | ✔ P0-06 (see **§10**) | Pinned `tag@sha256` in `docker-compose.yml` (TRD §1.1 🔒) |
+| Dev S3 emulator | **P6-01b (ADR)** | None in dev per **ADR-013**: `STORAGE_DRIVER=local`; candidate SeaweedFS (Apache-2.0, active); production provider per D-7 |
 | `trivy` | P0-10 | Go/binary tool; pin version in CI image-scan wiring, not npm |
 | Radix primitives (vendored shadcn/ui) | P4-01 | Unified `radix-ui` package stands at 1.8.1 (2026-10-12) as reference; exact primitive versions are pinned when components are vendored |
 
@@ -128,3 +129,10 @@ Additional: `@hookform/resolvers` 6.0.2 peer `"zod": "^3.25.0 || ^4.0.0"` → Zo
 | Tool | Version | Recorded | Note |
 |---|---|---|---|
 | `gitleaks` | **8.30.1** | 2026-11-12 (`gitleaks version`) | pre-commit staged scan (`gitleaks git --pre-commit --staged -v`, command verified against this version's `--help`); CI will run the same pinned binary at P0-10 (not gitleaks-action) |
+
+## 10. Dev Compose images (P0-06) — pinned tag + digest (each pulled by the agent; no assumed digests)
+
+| Image | Pinned as | Observed version | Verified | Notes |
+|---|---|---|---|---|
+| `postgres` | `postgres:18@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42` | PG_VERSION **18.6**-1.pgdg13+2 | 2026-11-12 | Volume mount point verified via image inspection: `/var/lib/postgresql` (PG18 changed from the old `/…/data`); `PGDATA=/var/lib/postgresql/18/docker` |
+| `axllent/mailpit` | `axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce` | **v1.33.1** (read from the binary inside the image) | 2026-11-12 | `:v1.33.1` tag digest verified identical to the `latest` digest at pull time |
