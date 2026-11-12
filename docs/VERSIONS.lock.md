@@ -120,5 +120,11 @@ Additional: `@hookform/resolvers` 6.0.2 peer `"zod": "^3.25.0 || ^4.0.0"` → Zo
 | Item | Locked when | Note |
 |---|---|---|
 | `postgres:18` (≥ 18.6), `axllent/mailpit`, `minio/minio` images | P0-06 | Pin tag **+ digest** in `docker-compose.yml` (TRD §1.1 🔒) |
-| `gitleaks`, `trivy` | P0-05 / P0-10 | Go/binary tools; pin versions in CI/pre-commit wiring, not npm |
+| `trivy` | P0-10 | Go/binary tool; pin version in CI image-scan wiring, not npm |
 | Radix primitives (vendored shadcn/ui) | P4-01 | Unified `radix-ui` package stands at 1.8.1 (2026-10-12) as reference; exact primitive versions are pinned when components are vendored |
+
+## 9. Binary tool locks
+
+| Tool | Version | Recorded | Note |
+|---|---|---|---|
+| `gitleaks` | **8.30.1** | 2026-11-12 (`gitleaks version`) | pre-commit staged scan (`gitleaks git --pre-commit --staged -v`, command verified against this version's `--help`); CI will run the same pinned binary at P0-10 (not gitleaks-action) |
