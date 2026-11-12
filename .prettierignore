@@ -1,0 +1,7 @@
+package-lock.json
+docs/
+dist/
+.next/
+coverage/
+storage-private/
+backend/src/generated/
