@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-05` · **Last completed:** `P0-04` · **Updated:** 2026-11-12
+**Next task:** `P0-06` · **Last completed:** `P0-05` · **Updated:** 2026-11-12
 
 ## Blockers
 _(none)_
@@ -45,6 +45,7 @@ _(none)_
 | 2026-11-11 | P0-02 | 06a8c62 | `.nvmrc` = 24; `engines` node `>=24.19.0 <25`, npm `>=11 <12`; `npm install` passes under Node v24.22.2 / npm 11.19.1 with engine-strict |
 | 2026-11-11 | P0-03 | 8e00240 | All 🔒 rows resolved into `docs/VERSIONS.lock.md` with publish dates; ✅ rows verified verbatim (nestjs 12.1.1 quartet, prisma trio 7.10.1, zod 4.6.7, tailwind 4.3.3, react-query 5.105.0, next 16.3.8); Nest-12 peer evidence for @nestjs/config, swagger, throttler, schedule, nestjs-cls; only `npm view` used |
 | 2026-11-12 | P0-04 | 1daa765 | ESLint 9.39.5 flat config (type-aware off until tsconfigs exist), prettier 3.9.10, lint-staged 17.6.0, husky 9.1.7, typescript 6.0.3 — all exact from `docs/VERSIONS.lock.md`; peer check passed (typescript-eslint peers allow eslint ^9 + TS <6.1); integrity proof: bad.ts (`any` ×2, unused var) blocked by pre-commit, exit 1, no `--no-verify`; `npm audit --omit=dev` = 0 gate clean (7 moderate are dev-only); note: eslint 9.x is upstream-EOL but locked by TRD/PO; npm's `-w .` unsupported until workspaces exist, used plain root install |
+| 2026-11-12 | P0-05 | 01279fe | gitleaks 8.30.1 (binary present locally; version recorded in VERSIONS.lock.md §9); `.gitleaks.toml` extends default rules; pre-commit runs documented `gitleaks git --pre-commit --staged -v` (read from this version's `--help`; old `protect` subcommand is gone) and fails loudly if binary missing; verify: fake AWS key commit blocked (rule generic-api-key, exit 1), key absent from all history (`git log -p --all` + pickaxe -S: none); P0-10 note added: CI runs pinned binary, not gitleaks-action |
 
 ---
 
@@ -53,12 +54,12 @@ _(none)_
 - [x] **P0-02** Add `.nvmrc` = Node 24 and `engines`. *Verify:* `node -v` major 24; CI will enforce. — ✅ 2026-11-11 06a8c62
 - [x] **P0-03** Resolve all 🔒 versions from TRD §1 using `npm view <pkg> version` (inside the allowed range only); write `docs/VERSIONS.lock.md` (name, exact version, date). *Verify:* every ✅ row matches TRD exactly; Prisma trio all `7.10.1`. — ✅ 2026-11-11 8e00240
 - [x] **P0-04** Root ESLint 9 flat config + `typescript-eslint` + Prettier + `lint-staged` + `husky` pre-commit. *Verify:* intentionally bad file fails commit. — ✅ 2026-11-12 1daa765
-- [ ] **P0-05** Add `gitleaks` pre-commit/CI config + `.gitleaks.toml`. *Verify:* a fake AWS key in a temp file is blocked.
+- [x] **P0-05** Add `gitleaks` pre-commit/CI config + `.gitleaks.toml`. *Verify:* a fake AWS key in a temp file is blocked. — ✅ 2026-11-12 01279fe
 - [ ] **P0-06** `docker-compose.yml`: `postgres:18` (volume, healthcheck, `init/00-roles.sql` creating `sms_owner`,`sms_app`), `mailpit`, `minio` (+ bucket-init). Pin tags/digests. *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; MinIO console reachable.
 - [ ] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types.
 - [ ] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs.
 - [ ] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes.
-- [ ] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR.
+- [ ] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR. **Note (P0-05/WF):** the secrets job runs the pinned **gitleaks binary** (version in `docs/VERSIONS.lock.md` §9) — **not** `gitleaks-action`.
 - [ ] **P0-11** Root `README.md` setup section (copy from Business Spec §16, updated for workspaces/compose/NestJS). *Verify:* a clean clone follows it successfully.
 - [ ] **P0-12** **Spike — Nest 12 + Zod:** prove `@Body({ schema })` with the Standard Schema pipe, Zod `.strict()` error mapping to `fieldErrors`, and OpenAPI generation from Zod. Record result + chosen approach in `docs/adr/003-validation.md`. *Verify:* a demo endpoint returns the standard error envelope on invalid input.
 - [ ] **P0-13** **Spike — DI under Vitest:** prove `@Inject(Token)` injection works in unit tests and e2e (Supertest) with ESM `.js` imports. Record in ADR. *Verify:* sample service test passes.
