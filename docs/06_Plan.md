@@ -23,7 +23,9 @@
 **Next task:** `P0-10` · **Last completed:** `P0-09` · **Updated:** 2026-11-20
 
 ## Blockers
-_(none)_
+| Date | Blocker | Needed from |
+|---|---|---|
+| 2026-11-20 | **P0-10 Verify incomplete:** the repository has **no git remote** (`git remote -v` empty), so the workflow cannot run and "green on a dummy PR" cannot be demonstrated. Workflow file is committed (`.github/workflows/ci.yml`, 11 jobs per TRD §10; gitleaks runs the pinned 8.30.1 binary from the official release tarball — not gitleaks-action; audit gate `npm audit --omit=dev --audit-level=high`; integration/e2e/contracts-consistency/image-scan are labelled stubs). PO to create the GitHub repository, add it as `origin`, and approve the first push; then verify and tick P0-10. | Product Owner (remote URL + push approval) |
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
@@ -61,6 +63,7 @@ _(none)_
 | 2026-11-20 | P0-09 | 8203742 | Lock additions first (`f773f9c`): @types/node 24.19.2, @types/react(-dom) 19.3.0, eslint-plugin-react-hooks 7.1.1, @next/eslint-plugin-next 16.3.8 (peer evidence for ESLint 9/10 in WF-08-REC). Hand-scaffolded frontend (no generator): next 16.3.8 + react(-dom) 19.2.9 + tailwindcss/@tailwindcss/postcss 4.3.3 exact; minimal app shell (layout lang=bn, page, tokens.css `@import "tailwindcss"` only); next.config.ts = transpilePackages @sms/contracts + telemetry off (WF-12); contracts wiring proven via type-checked `src/lib/contracts-smoke.ts` (imports PAGE_SIZES/PageSize); eslint: 3 minimal plugins wired, no eslint-config-next (WF-13), `no-html-link-for-pages` pointed at app dir; root build chain = contracts→backend→frontend; `next-env.d.ts` gitignored per Next 16 docs. Verify: root build exit 0 (Turbopack, static / + /_not-found), dev server HEAD / → 200, lint 0, typecheck (contracts+backend+frontend) 0, .next/next-env ignored; **audit --omit=dev FAILS (1 critical next, 2 high multer — Blockers row, PO decision before P0-10)** |
 | 2026-11-20 | P0-09 | 0d017e8 | ADR-014 accepted (option A): evidence first (audit JSON: next critical 16.0.0–16.4.4 → fix 16.4.6; platform-express/multer high → fix 12.5.1; publish dates next 2026-11-09, nest 2026-11-16 → **security exception to 14-day rule logged in WF-14**); release notes reviewed — no breaking changes; peers verified (next@16.4.6 react `^19.0.0`; common@12.5.1 rxjs/reflect-metadata unchanged; cli peers optional); `.gitleaksignore` retired (GHSA text removed from plan; raw advisory IDs kept out of repo text — gitleaks FP policy, reproducible via `npm audit`) |
 | 2026-11-20 | P0-09 | 92d6a39 | Security bumps installed exact: next 16.4.6, Nest quartet 12.5.1 (lockstep). Verify: `npm ls next @nestjs/core @nestjs/common react` → single deduped copies; `npm audit signatures` exit 0 (131 verified attestations); `npm audit --omit=dev --audit-level=high` → **0 vulnerabilities, exit 0**; root build/lint/typecheck exit 0; backend vitest 1/1; dev servers: backend :4000 → 200 `{"status":"ok"}`, frontend :3000 → HEAD 200 |
+| 2026-11-20 | P0-10 | ecc0613 | `.github/workflows/ci.yml` written (11 jobs per TRD §10): install / lint / typecheck / unit (backend vitest; FE unit from P4-02) / build (root chain) / **audit** (`--omit=dev --audit-level=high`) / **secrets** (pinned gitleaks 8.30.1 binary from official release tarball — NOT gitleaks-action; full-history `gitleaks git .`) + labelled stubs (contracts-consistency→P1-02, integration→P1-07/08, e2e→P4-07/P15-03, image-scan→P15-06); Node 24 via `.nvmrc`; actions tag-pinned (SHA-pinning deferred to P15 hardening). **Not ticked:** Verify "green on a dummy PR" blocked — no git remote (Blockers row) |
 
 ---
 
