@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-08` · **Last completed:** `P0-07` · **Updated:** 2026-11-20
+**Next task:** `P0-09` · **Last completed:** `P0-08` · **Updated:** 2026-11-20
 
 ## Blockers
 _(none)_
@@ -53,6 +53,7 @@ _(none)_
 | 2026-11-20 | P0-06 | 45b9dd9 | ADR-013 revised (supersedes option C): **no object storage in MVP** — local disk only; docs grepped & updated (TRD §1.1/§1.2/§2/§3.5/§5/§8 + new §3.7, §11 ADR row; PRD Non-Goal 20; Schema storage_key note; Plan P6-01b removed, P6-02 local-only, P6-05 no signed URLs, P15-06/07 storage+backup; Business Spec env block + signed-URL notes; VERSIONS.lock aws-sdk rows removed); `.env.example` no `S3_*`, absolute `STORAGE_LOCAL_DIR` (231ee07); verify re-run fresh: healthy×2, Mailpit 200, f/f, CREATE TABLE denied, `down -v` → init re-runs (roles=2, marker gone) |
 | 2026-11-20 | P0-06 | 87be3ca | Docs polish per PO: Business Spec storage bullet → PO's exact sentence; superseded ADR note bullet removed; `bucket`→`directory` wording (BS ×3, TRD S-10) |
 | 2026-11-20 | P0-07 | 9c502f4 | `@sms/contracts`: ESM, tsc (strict, noUncheckedIndexedAccess, nodenext, declaration), exports map (types-first), 15 empty domain `index.ts` + minimal `errors`/`permissions`/`pagination` stubs; zod 4.6.7 exact in peer+dev (VERSIONS.lock version, no new packages); root `build`/`typecheck` scripts delegate to the named workspace; verify: build → dist with 19 `.d.ts`, node import smoke `PAGE_SIZES=[10,25,50,100]` OK, lint+typecheck exit 0, `dist/` already gitignored (`.gitignore:5`); no workspace-ordering issue encountered (root delegates by name) |
+| 2026-11-20 | P0-08 | b2269b7 | Lock addition first (`1527eb8`): rxjs 7.8.2 + reflect-metadata 0.2.2 (Nest 12 peers `^7.1.0` / `^0.1.12 \|\| ^0.2.0`, resolved with the P0-03 method). Hand-scaffolded backend (no generator): ESM, Nest 12.1.1 exact, @nestjs/cli 12.0.11 + typescript 6.0.3 + vitest 5.0.5 from the lock; tsconfig per TRD §3.1 (decorators on, nodenext); `@Inject(Token)` DI demonstrated (HealthController→HealthService); `GET /health/live` → 200 `{"status":"ok"}` on :4000 (no envelope/validation — P2); verify: build 0, dev server 200 via curl, vitest 1/1 (Test.createTestingModule), root typecheck now covers contracts+backend (exit 0), lint exit 0, dist/tsbuildinfo ignored; root `typecheck` extended to backend in the same commit |
 
 ---
 
@@ -64,7 +65,7 @@ _(none)_
 - [x] **P0-05** Add `gitleaks` pre-commit/CI config + `.gitleaks.toml`. *Verify:* a fake AWS key in a temp file is blocked. — ✅ 2026-11-12 01279fe
 - [x] **P0-06** `docker-compose.yml`: `postgres:18` (named volume at the PG18 path, `pg_isready` healthcheck, `init/00-roles.sh` creating `sms_owner`/`sms_app` + dev & test DBs) and `mailpit`; images pinned `tag@sha256`; ports bound to `127.0.0.1`; `.env.example` with placeholders, `STORAGE_DRIVER=local` and absolute `STORAGE_LOCAL_DIR`. **No object storage in MVP (ADR-013).** *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; `sms_app` role checks (`rolsuper`/`rolbypassrls` false, `CREATE TABLE` denied); init re-runs after `down -v`. — ✅ 2026-11-12 565cb8b
 - [x] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types. — ✅ 2026-11-20 9c502f4
-- [ ] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs.
+- [x] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs. — ✅ 2026-11-20 b2269b7
 - [ ] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes.
 - [ ] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR. **Note (P0-05/WF):** the secrets job runs the pinned **gitleaks binary** (version in `docs/VERSIONS.lock.md` §9) — **not** `gitleaks-action`.
 - [ ] **P0-11** Root `README.md` setup section (copy from Business Spec §16, updated for workspaces/compose/NestJS). *Verify:* a clean clone follows it successfully.
