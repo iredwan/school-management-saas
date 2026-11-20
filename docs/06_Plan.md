@@ -20,10 +20,12 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-09` · **Last completed:** `P0-08` · **Updated:** 2026-11-20
+**Next task:** `P0-10` · **Last completed:** `P0-09` · **Updated:** 2026-11-20
 
 ## Blockers
-_(none)_
+| Date | Blocker | Needed from |
+|---|---|---|
+| 2026-11-20 | **`npm audit --omit=dev` fails on production dependencies** (would break the P0-10 CI gate): `next 16.3.8` — 1 critical + 1 high cluster (incl. RCE in Image Optimization API, GHSA-2464-fhr4-w9xw et al.; fix `next@16.4.6`) and `@nestjs/platform-express 12.1.1` → vulnerable `multer` (DoS, GHSA-q7qp-rjg7-q26m; fix via `@nestjs/platform-express@12.5.1`). Both fixes are **minor bumps outside the locked exact ranges** (TRD §1.5.4 requires PR + ADR). Options: **(A)** approve both security minor bumps now (lock re-resolution + ADR-014, recommended — critical RCE), **(B)** hold and defer to P0-10 (gate will fail). | Product Owner (before P0-10) |
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
@@ -57,6 +59,7 @@ _(none)_
 | 2026-11-20 | P0-06 | 87be3ca | Docs polish per PO: Business Spec storage bullet → PO's exact sentence; superseded ADR note bullet removed; `bucket`→`directory` wording (BS ×3, TRD S-10) |
 | 2026-11-20 | P0-07 | 9c502f4 | `@sms/contracts`: ESM, tsc (strict, noUncheckedIndexedAccess, nodenext, declaration), exports map (types-first), 15 empty domain `index.ts` + minimal `errors`/`permissions`/`pagination` stubs; zod 4.6.7 exact in peer+dev (VERSIONS.lock version, no new packages); root `build`/`typecheck` scripts delegate to the named workspace; verify: build → dist with 19 `.d.ts`, node import smoke `PAGE_SIZES=[10,25,50,100]` OK, lint+typecheck exit 0, `dist/` already gitignored (`.gitignore:5`); no workspace-ordering issue encountered (root delegates by name) |
 | 2026-11-20 | P0-08 | b2269b7 | Lock addition first (`1527eb8`): rxjs 7.8.2 + reflect-metadata 0.2.2 (Nest 12 peers `^7.1.0` / `^0.1.12 \|\| ^0.2.0`, resolved with the P0-03 method). Hand-scaffolded backend (no generator): ESM, Nest 12.1.1 exact, @nestjs/cli 12.0.11 + typescript 6.0.3 + vitest 5.0.5 from the lock; tsconfig per TRD §3.1 (decorators on, nodenext); `@Inject(Token)` DI demonstrated (HealthController→HealthService); `GET /health/live` → 200 `{"status":"ok"}` on :4000 (no envelope/validation — P2); verify: build 0, dev server 200 via curl, vitest 1/1 (Test.createTestingModule), root typecheck now covers contracts+backend (exit 0), lint exit 0, dist/tsbuildinfo ignored; root `typecheck` extended to backend in the same commit |
+| 2026-11-20 | P0-09 | 8203742 | Lock additions first (`f773f9c`): @types/node 24.19.2, @types/react(-dom) 19.3.0, eslint-plugin-react-hooks 7.1.1, @next/eslint-plugin-next 16.3.8 (peer evidence for ESLint 9/10 in WF-08-REC). Hand-scaffolded frontend (no generator): next 16.3.8 + react(-dom) 19.2.9 + tailwindcss/@tailwindcss/postcss 4.3.3 exact; minimal app shell (layout lang=bn, page, tokens.css `@import "tailwindcss"` only); next.config.ts = transpilePackages @sms/contracts + telemetry off (WF-12); contracts wiring proven via type-checked `src/lib/contracts-smoke.ts` (imports PAGE_SIZES/PageSize); eslint: 3 minimal plugins wired, no eslint-config-next (WF-13), `no-html-link-for-pages` pointed at app dir; root build chain = contracts→backend→frontend; `next-env.d.ts` gitignored per Next 16 docs. Verify: root build exit 0 (Turbopack, static / + /_not-found), dev server HEAD / → 200, lint 0, typecheck (contracts+backend+frontend) 0, .next/next-env ignored; **audit --omit=dev FAILS (1 critical next, 2 high multer — Blockers row, PO decision before P0-10)** |
 
 ---
 
@@ -69,7 +72,7 @@ _(none)_
 - [x] **P0-06** `docker-compose.yml`: `postgres:18` (named volume at the PG18 path, `pg_isready` healthcheck, `init/00-roles.sh` creating `sms_owner`/`sms_app` + dev & test DBs) and `mailpit`; images pinned `tag@sha256`; ports bound to `127.0.0.1`; `.env.example` with placeholders, `STORAGE_DRIVER=local` and absolute `STORAGE_LOCAL_DIR`. **No object storage in MVP (ADR-013).** *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; `sms_app` role checks (`rolsuper`/`rolbypassrls` false, `CREATE TABLE` denied); init re-runs after `down -v`. — ✅ 2026-11-12 565cb8b
 - [x] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types. — ✅ 2026-11-20 9c502f4
 - [x] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs. — ✅ 2026-11-20 b2269b7
-- [ ] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes.
+- [x] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes. — ✅ 2026-11-20 8203742
 - [ ] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR. **Note (P0-05/WF):** the secrets job runs the pinned **gitleaks binary** (version in `docs/VERSIONS.lock.md` §9) — **not** `gitleaks-action`.
 - [ ] **P0-11** Root `README.md` setup section (copy from Business Spec §16, updated for workspaces/compose/NestJS). *Verify:* a clean clone follows it successfully.
 - [ ] **P0-12** **Spike — Nest 12 + Zod:** prove `@Body({ schema })` with the Standard Schema pipe, Zod `.strict()` error mapping to `fieldErrors`, and OpenAPI generation from Zod. Record result + chosen approach in `docs/adr/003-validation.md`. *Verify:* a demo endpoint returns the standard error envelope on invalid input.
