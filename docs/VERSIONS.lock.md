@@ -15,10 +15,10 @@
 
 | Package | Locked | Published (UTC) |
 |---|---|---|
-| `@nestjs/common` | **12.1.1** (exact) | 2026-09-28 |
-| `@nestjs/core` | **12.1.1** (exact) | 2026-09-28 |
-| `@nestjs/platform-express` | **12.1.1** (exact) | 2026-09-28 |
-| `@nestjs/testing` | **12.1.1** (exact) | 2026-09-28 |
+| `@nestjs/common` | **12.5.1** (exact; security bump — ADR-014, was 12.1.1) | 2026-11-16 |
+| `@nestjs/core` | **12.5.1** (exact; security bump — ADR-014, was 12.1.1) | 2026-11-16 |
+| `@nestjs/platform-express` | **12.5.1** (exact; security bump — ADR-014, was 12.1.1) | 2026-11-16 |
+| `@nestjs/testing` | **12.5.1** (exact; security bump — ADR-014, was 12.1.1) | 2026-11-16 |
 | `prisma` (CLI) | **7.10.1** (exact) | 2026-10-15 |
 | `@prisma/client` | **7.10.1** (exact) | 2026-10-15 |
 | `@prisma/adapter-pg` | **7.10.1** (exact) | 2026-10-15 |
@@ -33,7 +33,7 @@
 | `tailwindcss` | ≥ 4.3.3 (4.x) | **4.3.3** | 2026-07-16 |
 | `@tailwindcss/postcss` | 4.x | **4.3.3** | 2026-07-16 |
 | `@tanstack/react-query` | ≥ 5.104.0 (5.x) | **5.105.0** | 2026-10-26 |
-| `next` | 16.3.x stable, never canary (seen 16.3.5) | **16.3.8** | 2026-09-30 |
+| `next` | security bump: **16.4.6** exact (ADR-014; was 16.3.x/16.3.8), never canary | **16.4.6** | 2026-11-09 |
 | `typescript` | 6.x (≥ 6.0) | **6.0.3** | 2026-04-16 |
 
 ## 4. Backend (`backend/`) — resolved 🔒 rows
@@ -60,6 +60,8 @@
 | `sharp` | latest | **0.35.5** | 2026-09-27 |
 | `file-type` | latest (ESM) | **22.2.0** | 2026-10-14 |
 | `multer` (chosen over `busboy`, TRD allows either — Decisions WF-06) | latest | **2.5.0** | 2026-10-22 |
+
+> Note (2026-11-20): `@nestjs/platform-express@12.5.1` pins `multer` **exactly 2.5.0** — identical to the WF-06 selection; the future direct `multer@2.5.0 -E` install (P6-03) dedupes to one copy.
 | `@types/multer` | latest | **2.3.0** | 2026-09-28 |
 | `helmet` | latest | **8.3.0** | 2026-07-12 |
 | `cookie-parser` | latest | **1.4.7** | 2024-10-08 |
@@ -95,7 +97,7 @@
 | `@types/react` (react 19.2.x) | 19.x | **19.3.0** | 2026-09-09 |
 | `@types/react-dom` (peers `@types/react ^19.3.0`) | 19.x | **19.3.0** | 2026-09-09 |
 | `eslint-plugin-react-hooks` (peer incl. ESLint `^9 \|\| ^10`) | latest | **7.1.1** | 2026-04-17 |
-| `@next/eslint-plugin-next` (lockstep with next 16.3.x; no eslint peer constraint) | 16.3.x | **16.3.8** | 2026-09-30 |
+| `@next/eslint-plugin-next` (taken from the next 16.3.x line; rule set independent of the installed next version — next is now 16.4.6 per ADR-014, plugin bump optional later) | 16.3.x | **16.3.8** | 2026-09-30 |
 
 ## 6. Tooling (root) — resolved 🔒 rows
 

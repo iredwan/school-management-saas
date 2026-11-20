@@ -23,9 +23,7 @@
 **Next task:** `P0-10` · **Last completed:** `P0-09` · **Updated:** 2026-11-20
 
 ## Blockers
-| Date | Blocker | Needed from |
-|---|---|---|
-| 2026-11-20 | **`npm audit --omit=dev` fails on production dependencies** (would break the P0-10 CI gate): `next 16.3.8` — 1 critical + 1 high cluster (incl. RCE in Image Optimization API, GHSA-2464-fhr4-w9xw et al.; fix `next@16.4.6`) and `@nestjs/platform-express 12.1.1` → vulnerable `multer` (DoS, GHSA-q7qp-rjg7-q26m; fix via `@nestjs/platform-express@12.5.1`). Both fixes are **minor bumps outside the locked exact ranges** (TRD §1.5.4 requires PR + ADR). Options: **(A)** approve both security minor bumps now (lock re-resolution + ADR-014, recommended — critical RCE), **(B)** hold and defer to P0-10 (gate will fail). | Product Owner (before P0-10) |
+_(none)_
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
@@ -38,7 +36,8 @@
 | 2026-11-11 | WF-06 | Upload parser: **multer 2.5.0** chosen over `busboy` (both TRD §1.2-allowed); integrates with Nest platform-express `FileInterceptor` + size limits | Either option allowed by TRD; plan rule "log deviations before coding" |
 | 2026-11-12 | WF-07 | TRD §1.5 rule 6 added: no dependency version younger than **14 npm-publish days** may be used (supply-chain protection) | PO directive 2026-11-12; formalizes the P0-03 cutoff (WF-05) as a standing policy |
 | 2026-11-12 | WF-08 | eslint 9.x is upstream-EOL; ESLint 10 migration will be re-evaluated at P0-09 after verifying ESLint 10 support (dependency verification, per ADR-008 practice) | PO directive 2026-11-12 |
-| 2026-11-20 | WF-08-REC | **ESLint 10 peer evidence (P0-09, for PO decision — agent stays on 9):** typescript-eslint 8.72.1 → peer allows `^10` ✅; eslint-plugin-react-hooks 7.1.1 → allows `^10` ✅; @next/eslint-plugin-next 16.3.8 → no eslint peer constraint ✅; **eslint-plugin-jsx-a11y 6.10.2 → peer stops at `^9` ❌ (the only blocker)**. **Recommendation: stay on ESLint 9** until eslint-plugin-jsx-a11y publishes a release declaring `^10`, then bump in one PR + ADR | Evidence via `npm view peerDependencies`; PO decision pending |
+| 2026-11-20 | WF-08-CLOSED | **ESLint 9-এই থাকছে** (jsx-a11y 6.10.2 ESLint 10 সমর্থন করে না — peer `^9` পর্যন্ত); jsx-a11y যখন ESLint 10 peer ঘোষণা করবে তখন পুনর্বিবেচনা | PO decision 2026-11-20; supersedes WF-08-REC recommendation |
+| 2026-11-20 | **ADR-014 / WF-14** | Security-driven minor bumps: **next 16.3.8→16.4.6** (critical RCE cluster), **@nestjs/{common,core,platform-express,testing} 12.1.1→12.5.1** (multer DoS) — **security exception to the 14-day fresh-version rule** (fixes published 2026-11-09/16, i.e. <14 days; cause: critical/high prod advisories; `npm audit signatures` verified post-install). Release notes reviewed: no breaking changes (backports/fixes/additive only). Advisory IDs not embedded in repo text (gitleaks FP policy) — reproducible via `npm audit --omit=dev --json` at the pre-bump lockfile | PO decision 2026-11-20, option (A); full text `docs/adr/014-security-driven-minor-bumps.md` |
 | 2026-11-20 | WF-12 | Next telemetry disabled at project level: `process.env.NEXT_TELEMETRY_DISABLED ??= '1'` at the top of `frontend/next.config.ts` (runs in every `next` CLI invocation before the telemetry check; committed + cross-platform, no extra tooling) | PO rule 3 (P0-09); env-file alternative would be gitignored or need cross-env |
 | 2026-11-20 | WF-13 | `eslint-config-next` is **not** installed; root flat config wires only the three minimal plugins (jsx-a11y 6.10.2, react-hooks 7.1.1, @next/eslint-plugin-next 16.3.8 — all locked) | eslint-config-next would drag a duplicate preset/peer stack over the existing root ESLint 9 flat config |
 | 2026-11-12 | **ADR-013 (rev. 2026-11-20)** | MVP-তে কোনো বাইরের object storage নেই (MinIO/SeaweedFS/S3 সব); ফাইল হোস্টের private ডিস্ক ফোল্ডারে; `StorageDriver` ইন্টারফেস থাকবে কিন্তু বাস্তবায়ন শুধু **local**; **S3 ড্রাইভার MVP-র বাইরে** — `S3_*` env ও signed URL সরানো হলো; requirements TRD §3.7; P6-01b বাদ | PO decision 2026-11-20 — supersedes the 2026-11-12 option-(C) choice; full text `docs/adr/013-dev-storage-without-s3-emulator.md` |

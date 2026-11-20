@@ -21,7 +21,7 @@
 
 | Package | Lock | Status |
 |---|---|---|
-| `@nestjs/common` `@nestjs/core` `@nestjs/platform-express` `@nestjs/testing` | **12.1.1** (exact) | ✅ released 2026-09-28 |
+| `@nestjs/common` `@nestjs/core` `@nestjs/platform-express` `@nestjs/testing` | **12.5.1** (exact) | ✅ security bump 2026-11-20 (ADR-014; originally 12.1.1) |
 | `@nestjs/cli` `@nestjs/schematics` | **12.x** | 🔒 |
 | `@nestjs/config` `@nestjs/swagger` `@nestjs/throttler` `@nestjs/schedule` | newest releases that declare Nest 12 support | 🔒 |
 | `nestjs-cls` (AsyncLocalStorage request context) | newest declaring Nest 12 support | 🔒 |
@@ -46,7 +46,7 @@
 
 | Package | Lock | Status |
 |---|---|---|
-| `next` | **16.3.x stable** (latest 16.3 patch; never canary) | ✅ 16.3.5 seen 2026-09-13 (newer patch may exist) |
+| `next` | **16.4.6** (exact; security bump ADR-014; originally 16.3.8) | ✅ 2026-11-09 |
 | `react` `react-dom` | 19.2.x (the version Next 16.3 declares) | 🔒 |
 | `tailwindcss` + `@tailwindcss/postcss` | **4.3.x** (≥ 4.3.3) | ✅ 4.3.3 on 2026-09-26 |
 | `@tanstack/react-query` | **5.x** (≥ 5.104.0) | ✅ 5.104.0 on 2026-09-26 |
@@ -286,6 +286,7 @@ Root: `dev` (docker compose up + both apps) · `lint` · `typecheck` · `test` �
 | 011 | PostgreSQL 18 `uuidv7()` primary keys |
 | 012 | Prisma 7.10.x pinned; Prisma 8 evaluated only after GA + migration guide |
 | 013 | No object storage in MVP: files on the host's private disk via `STORAGE_DRIVER=local`; `StorageDriver` interface kept, single `local` implementation; S3 driver, `S3_*` env and signed URLs removed |
+| 014 | Security-driven minor bumps out-of-cycle: next 16.3.8→16.4.6, @nestjs/{common,core,platform-express,testing} 12.1.1→12.5.1 — prod `npm audit` gate (critical/high) takes precedence over the fresh-version rule (security exception, WF-14) |
 
 ## 12. Explicitly forbidden
 Express-specific code outside Nest adapters · CommonJS output · `class-validator` · `localStorage` for auth/PII · `any` without a justified `// eslint-disable-next-line` · raw string-built SQL · `prisma db push` outside throwaway local DBs · editing an applied migration · hard-deleting financial/result/audit rows · reading `school_id` from request input · `npx <pkg>@latest` for framework tools · adding dependencies not listed here without an ADR.
