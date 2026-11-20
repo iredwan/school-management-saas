@@ -106,7 +106,7 @@
 | Security headers | Helmet | Backend response headers |
 | Rate limit | `@nestjs/throttler` | Auth ও sensitive endpoints-এ; একাধিক instance চললে shared store (যেমন PostgreSQL/Redis) |
 | Logging | Pino বা structured console logger | Secret/OTP/password log করা যাবে না |
-| Local dev infra | Docker Compose | PostgreSQL, Mailpit (SMTP test); **MinIO নেই — dev-এ S3 সার্ভিস নেই, `STORAGE_DRIVER=local` (ADR-013)** |
+| Local dev infra | Docker Compose | PostgreSQL, Mailpit (SMTP test); **MVP-তে কোনো object storage নেই — ফাইল হোস্টের private ডিস্কে (`STORAGE_DRIVER=local`, ADR-013)** |
 | i18n | `next-intl` বা সমতুল্য | UI string hard-code নয় (দেখুন D-3) |
 
 **Version policy:** প্রকল্প শুরুতে compatible stable versions নির্বাচন করে
@@ -382,16 +382,11 @@ OTP_RESEND_COOLDOWN_SECONDS=60
 OTP_HMAC_SECRET=replace-with-another-long-random-secret
 PASSWORD_RESET_TTL_MINUTES=30
 
-# Storage: development-এ local private directory; production-এ private S3-compatible bucket
+# Storage: হোস্টের private ডিস্ক ফোল্ডার (MVP-তে কোনো object storage নেই — ADR-013)
 STORAGE_DRIVER=local
-STORAGE_LOCAL_DIR=./storage-private
-S3_ENDPOINT=replace-me
-S3_BUCKET=replace-me
-S3_ACCESS_KEY=replace-me
-S3_SECRET_KEY=replace-me
+STORAGE_LOCAL_DIR=/absolute/path/to/storage-private
 UPLOAD_MAX_BYTES=5242880
 UPLOAD_MAX_PIXELS=25000000
-SIGNED_URL_TTL_SECONDS=120
 
 LOG_LEVEL=info
 ```
@@ -640,11 +635,11 @@ public production deployment-এর আগে ঝুঁকির ভিত্ত
 #### Storage, validation ও privacy
 
 - Storage abstraction তৈরি করতে হবে যাতে development-এ private local storage এবং production-এ private S3-compatible object storage (যেমন self-hosted MinIO বা নির্বাচিত provider) ব্যবহার করা যায়। Provider নির্দিষ্ট না হওয়া পর্যন্ত কোনো paid service বাধ্যতামূলক নয়।
-- **ADR-013 নোট:** dev compose-এ কোনো S3 সার্ভিস নেই — dev চলে `STORAGE_DRIVER=local`-এ; dev S3 emulator পৃথক ADR-তে (P6-01b) নির্বাচিত হবে।
+- **ADR-013 নোট (rev. 2026-11-20):** MVP-তে কোনো বাইরের object storage নেই — ফাইল হোস্টের private ডিস্ক ফোল্ডারে (`STORAGE_DRIVER=local`); StorageDriver ইন্টারফেস থাকবে কিন্তু বাস্তবায়ন শুধু local; S3 ড্রাইভার MVP-র বাইরে।
 - Storage bucket/directory private থাকবে। File key random/unguessable হবে; user-supplied filename path হিসেবে ব্যবহার করা যাবে না। Original display filename শুধু sanitized metadata হিসেবে রাখা যেতে পারে।
 - Default allowlist: JPG/JPEG, PNG, WebP, PDF; DOCX কেবল প্রয়োজন হলে। SVG, HTML, script, executable ও archive default-এ নিষিদ্ধ।
 - Default max upload size 5 MB; image processing-এর আগে image-এর compressed size ও decoded pixel/dimension limit আলাদাভাবে enforce করতে হবে। Limit environment/config দিয়ে পরিবর্তনযোগ্য হবে।
-- Private file download/preview backend authorization বা short-lived signed URL দিয়ে হবে; signed URL ব্যবহার করলে মেয়াদ সংক্ষিপ্ত এবং tenant/permission যাচাইয়ের পরে তৈরি করতে হবে। Sensitive documents public `frontend/public`-এ রাখা যাবে না।
+- Private file download/preview backend authorization বা short-lived signed URL দিয়ে হবে; signed URL ব্যবহার করলে মেয়াদ সংক্ষিপ্ত এবং tenant/permission যাচাইয়ের পরে তৈরি করতে হবে। Sensitive documents public `frontend/public`-এ রাখা যাবে না। (ADR-013 নোট: MVP-তে signed URL নেই — ডাউনলোড সবসময় authorised API stream-এ।)
 - ফাইলের deletion, student record deletion, retention এবং backup policy লিখিত থাকতে হবে। Storage path সরাসরি API response-এ প্রকাশ না করে authorized download endpoint/URL দিতে হবে।
 - Environment variables-এ storage endpoint, bucket, access key/secret থাকবে; `.env.example`-এ শুধু placeholder থাকবে। Secret frontend bundle বা Git-এ যাবে না।
 
@@ -664,7 +659,7 @@ API response-এ storage secret/path নয়, file ID, safe display name, MIME, s
 -   `file_assets.status`: `pending → processing → ready` অথবা `rejected/quarantined`; `ready` না হলে download/link করা যাবে না।
 -   Response header: `Content-Type` শুধু server-detected MIME থেকে; `X-Content-Type-Options: nosniff`; document-এর জন্য `Content-Disposition: attachment` (অথবা sandboxed viewer); user-supplied filename কখনো path বা raw header-এ যাবে না।
 -   PDF-এ magic bytes (`%PDF-`) যাচাই; embedded JavaScript/form action-এর ঝুঁকির কারণে অ্যাপের মূল origin-এ inline render না করে download বা sandboxed preview।
--   Signed URL ব্যবহার করলে TTL ছোট (প্রস্তাব: 60–300 সেকেন্ড), শুধু authorization-এর পরে তৈরি, এবং log-এ পুরো URL নয়।
+-   Signed URL ব্যবহার করলে TTL ছোট (প্রস্তাব: 60–300 সেকেন্ড), শুধু authorization-এর পরে তৈরি, এবং log-এ পুরো URL নয়। (ADR-013 নোট: MVP-তে signed URL নেই — ডাউনলোড সবসময় authorised API stream-এ।)
 -   প্রতি স্কুলে storage quota (config) ও প্রতি user upload rate limit; quota শেষ হলে স্পষ্ট error।
 -   Student/teacher record archive বা delete হলে সংশ্লিষ্ট ফাইল retention নিয়ম অনুযায়ী soft-delete → নির্ধারিত সময় পরে purge; orphan cleanup job নিয়মিত চলবে।
 -   Duplicate শনাক্তে `checksum` (SHA-256) ব্যবহার করা যাবে, কিন্তু checksum-এর ভিত্তিতে অন্য স্কুলের ফাইল share করা যাবে না।
@@ -675,7 +670,7 @@ API response-এ storage secret/path নয়, file ID, safe display name, MIME, s
 - একই ছবি বড় dimension থেকে উল্লেখযোগ্যভাবে ছোট হবে এবং quality/readability acceptance check পাস করবে; exact compression ratio guaranteed নয়।
 - EXIF/GPS metadata output image-এ থাকবে না; malicious/renamed file reject হবে।
 - School A-এর user School B-এর file ID দিয়ে preview/download/delete করতে পারবে না।
-- Unauthorized user private URL guess করে file access করতে পারবে না; expired signed URL (যদি ব্যবহৃত হয়) reject হবে।
+- Unauthorized user private URL guess করে file access করতে পারবে না; expired signed URL (যদি ব্যবহৃত হয়) reject হবে। (ADR-013 নোট: MVP-তে signed URL নেই — ডাউনলোড সবসময় authorised API stream-এ।)
 - Oversized, corrupt, unsupported, too-many-pixels এবং failed upload-এর UI/API states পরীক্ষা করা হবে।
 - Upload/delete-এর পরে DB metadata ও storage consistency, orphan cleanup এবং audit trail পরীক্ষা করা হবে।
 
@@ -1112,7 +1107,7 @@ review করতে হবে।
 
 ### Phase 3A — File storage backend
 
--   [ ] `P3A-01`: Storage abstraction (local private ও S3-compatible driver)।
+-   [ ] `P3A-01`: Storage abstraction (শুধু local private driver — ADR-013, S3 MVP-র বাইরে)।
 -   [ ] `P3A-02`: `file_assets` model ও upload endpoint (streaming, size/MIME/magic-byte validation)।
 -   [ ] `P3A-03`: `sharp` image pipeline: decode, orientation, EXIF strip, resize, WebP/JPEG optimize, thumbnail।
 -   [ ] `P3A-04`: Authorized download/preview, delete, orphan cleanup job ও audit events।

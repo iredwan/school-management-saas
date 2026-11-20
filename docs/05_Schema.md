@@ -293,7 +293,7 @@ CHECK `(verified_by IS NULL OR verified_by <> recorded_by OR self_verify_overrid
 **file_assets** (**v**; soft-delete)
 | Column | Type | Constraints |
 |---|---|---|
-| storage_key | text | NOT NULL UNIQUE (random, never user-derived) |
+| storage_key | text | NOT NULL UNIQUE (random, never user-derived; disk path under `STORAGE_LOCAL_DIR` — ADR-013) |
 | original_name | text | sanitised display name |
 | mime_type | text | NOT NULL, **detected** MIME in allowlist |
 | bytes | bigint | NOT NULL `CHECK (bytes > 0)` |

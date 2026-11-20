@@ -15,7 +15,7 @@
 | npm | the version bundled with Node 24 | 🔒 | npm workspaces. Always `npm ci` in CI, never `npm install` |
 | TypeScript | **6.0.x–6.x** (`^6.0.0`) | ✅ NestJS 12 tooling requires ≥ 6.0 | TypeScript 7 (native) is **forbidden** until NestJS CLI supports it |
 | PostgreSQL | **18.x** (≥ 18.6) | ✅ 18.6 (Oct 2026) | Uses native `uuidv7()`, `NULLS NOT DISTINCT`, `security_invoker` views, `btree_gist`, `pg_trgm`, `citext` |
-| Docker images (dev only) | `postgres:18`, `axllent/mailpit` | 🔒 pin tag + digest at `P0-06` | Not for production. **No S3 emulator in dev — `STORAGE_DRIVER=local` (ADR-013);** a dev S3 emulator is decided by ADR before P6-01b, production provider by D-7 |
+| Docker images (dev only) | `postgres:18`, `axllent/mailpit` | 🔒 pin tag + digest at `P0-06` | Not for production. **No object storage in MVP — files on the host's private disk, `STORAGE_DRIVER=local` (ADR-013)** |
 
 ### 1.2 Backend (`backend/`)
 
@@ -36,7 +36,6 @@
 | `sharp` | latest (prebuilt libvips) | 🔒 |
 | `file-type` | latest (ESM) — magic-byte detection | 🔒 |
 | `multer` (+ `@types/multer`) or `busboy` | latest | 🔒 |
-| `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` | v3 | 🔒 |
 | `helmet`, `cookie-parser` | latest | 🔒 |
 | `otplib` (TOTP, Super Admin) | latest | 🔒 |
 | Tests: `vitest`, `supertest`, `@vitest/coverage-v8` | latest compatible with Node 24 | 🔒 |
@@ -80,7 +79,7 @@
 school-management-saas/
 ├── AGENTS.md  CLAUDE.md  .cursorrules  .cursor/rules/project.mdc  README.md  .nvmrc  .npmrc  .editorconfig  .gitignore
 ├── package.json                 # workspaces: ["packages/*","backend","frontend"]
-├── docker-compose.yml           # dev only: postgres, mailpit (no S3 emulator; ADR-013)
+├── docker-compose.yml           # dev only: postgres, mailpit (no object storage; ADR-013)
 ├── .github/workflows/ci.yml
 ├── docs/ (01..06 files, adr/, VERSIONS.lock.md, API.md generated)
 ├── packages/
@@ -94,7 +93,7 @@ school-management-saas/
 │   │   ├── config/            # env schema (Zod), config module
 │   │   ├── database/          # PrismaService, tenant-client extension, transaction helper
 │   │   ├── common/            # guards, decorators, filters, interceptors, pipes, pagination, request-context, audit
-│   │   ├── storage/           # StorageDriver interface, local + s3 drivers
+│   │   ├── storage/           # StorageDriver interface; local driver only (S3 out of MVP, ADR-013)
 │   │   ├── mail/              # MailService (nodemailer), templates
 │   │   ├── modules/
 │   │   │   ├── auth/ sessions/ users/ schools/ memberships/
@@ -184,7 +183,7 @@ Multi-statement business operations use `db.tenantTransaction(ctx, async (tx) =>
 - **Audit:** `AuditService.record({action, targetType, targetId, summary})` for: auth failures/lockouts, role/membership changes, school status changes, student/teacher create/update/deactivate, payments (record/verify/reject/void), invoices (void), result publish/correct, attendance edits after finalize, exports, file upload/delete/download of documents, platform-support actions. `summary` stores field *names* and IDs, never passwords/OTPs/tokens or full PII.
 - **Logging:** pino with redaction paths (`req.headers.authorization`, `req.headers.cookie`, `*.password`, `*.otp`, `*.token`, `res.headers["set-cookie"]`). No request bodies logged.
 - **Background work:** `@nestjs/schedule` in-process crons (expired sessions/OTP/tokens purge, orphan-file cleanup, scheduled notice publish, idempotency-key expiry). Single instance in MVP (ADR-007); jobs are idempotent and use `pg_try_advisory_lock` so a future second instance is safe.
-- **File handling:** see Business Spec §6.2 and `05_Schema.md` `file_assets`. Pipeline: stream with limit → temp → `file-type` magic-byte detection → allowlist (JPEG/PNG/WebP/PDF; DOCX only if enabled) → images: `sharp` decode (`limitInputPixels`), auto-orient, strip metadata, resize, encode WebP (JPEG fallback), generate variants (96/256/512 for photos) → store under random key → persist metadata → status `ready`. Storage keys are never user-derived; downloads go through an authorised endpoint (or ≤ 300 s signed URL minted after authorisation). PDFs are served `Content-Disposition: attachment` + `nosniff`.
+- **File handling:** see Business Spec §6.2 and `05_Schema.md` `file_assets`. Pipeline: stream with limit → temp → `file-type` magic-byte detection → allowlist (JPEG/PNG/WebP/PDF; DOCX only if enabled) → images: `sharp` decode (`limitInputPixels`), auto-orient, strip metadata, resize, encode WebP (JPEG fallback), generate variants (96/256/512 for photos) → store under random key → persist metadata → status `ready`. Storage keys are never user-derived; downloads always stream through an authorised endpoint (no direct or signed URLs — ADR-013; see §3.7). PDFs are served `Content-Disposition: attachment` + `nosniff`.
 
 ### 3.6 Auth implementation notes
 - Password: `argon2` Argon2id with OWASP-recommended parameters recorded in `docs/SECURITY.md`; min 10 / max 128 chars; bundled common-password list rejected; dummy-hash verify for unknown emails; rehash on login when parameters change.
@@ -193,6 +192,18 @@ Multi-statement business operations use `db.tenantTransaction(ctx, async (tx) =>
 - Google: `openid-client` authorization-code + **PKCE + state + nonce**; flow state stored in `oauth_flow_states` (hashed state, encrypted verifier); verify ID token signature/`aud`/`iss`/`nonce`/`email_verified`; link by `(provider, sub)`; never auto-merge with an unverified password account.
 - Rate limits (`@nestjs/throttler`, per IP **and** per account key): login 10/15 min · register 5/h · OTP send 3/10 min/account · OTP verify 10/10 min · forgot-password 3/h · upload 30/10 min/user · general API 300/min/user. Behind a proxy: `TRUST_PROXY` set precisely to the proxy hop count.
 - CSRF: `SameSite=Lax` + Origin allowlist + double-submit `X-CSRF-Token` (token from `GET /auth/csrf`).
+
+### 3.7 Local storage requirements (ADR-013)
+
+MVP stores files on the hosting server's own disk via the `local` driver. Non-negotiable requirements:
+
+1. `STORAGE_LOCAL_DIR` must be an **absolute path outside any web/public root**. Config validation checks at boot that the directory **exists and is writable**; otherwise the process **exits** with a clear message.
+2. File names are **random**; user input must never contribute to a path. **Path-traversal tests are mandatory** (e.g. `../`, absolute paths, encoded separators) in unit and integration suites.
+3. Downloads always **stream through the authorised API endpoint** (`Content-Disposition: attachment` + `nosniff`). Direct/static file URLs are forbidden — **no signed URLs in MVP**.
+4. **Backups must cover the database and the storage directory together** (consistency; rehearsed in the `P15-07` runbook).
+5. In production the directory must live on a **persistent volume/disk** — never inside a container's ephemeral filesystem (`P15-06` production checklist).
+6. Crossing the **free-disk threshold** must produce a clear error (upload rejected, operator-visible message) — never a silent partial write.
+7. Sharing files across multiple backend instances requires a **separate ADR** (MVP is single-instance per ADR-007; the directory is assumed local).
 
 ---
 
@@ -214,7 +225,7 @@ Multi-statement business operations use `db.tenantTransaction(ctx, async (tx) =>
 |---|---|---|
 | **Google Identity (OIDC)** | Sign-in | Discovery doc `https://accounts.google.com/.well-known/openid-configuration`; scopes `openid email profile`; exact redirect URI allowlist; secret only in backend env |
 | **SMTP provider** (any; Mailpit locally) | Verification OTP, password reset, invitations | Credentials in env only; SPF/DKIM/DMARC on production sender domain; failures return generic message; check provider free-tier limits before choosing (D-7) |
-| **S3-compatible object storage** (production provider TBD, D-7) | Private file storage | Private bucket; no public ACL; keys random; least-privilege access key. **Dev compose provides no S3 service (ADR-013): dev runs `STORAGE_DRIVER=local`;** a dev emulator is chosen by ADR at P6-01b |
+| *(no file/object storage service)* | — | **MVP stores files on the host's private disk via the `local` driver (ADR-013). No S3, no emulator, no CDN.** Downloads only via the authorised API (§3.7) |
 | *(none else)* | — | **No payment gateway, SMS, analytics, error-tracking SaaS or CDN in MVP.** Any addition requires a PRD change |
 
 ---
@@ -249,7 +260,7 @@ Exports per domain: Zod request/response schemas + `z.infer` types · `ErrorCode
 
 ## 8. Environment variables (backend) — names are normative
 
-`NODE_ENV, PORT, DATABASE_URL (sms_app), MIGRATION_DATABASE_URL (sms_owner), FRONTEND_URL, API_BASE_URL, CORS_ALLOWED_ORIGINS, TRUST_PROXY, SESSION_SECRET, SESSION_ABSOLUTE_TTL_HOURS, SESSION_IDLE_TTL_MINUTES, COOKIE_DOMAIN, COOKIE_SAME_SITE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD, SMTP_FROM_EMAIL, SMTP_FROM_NAME, OTP_TTL_MINUTES, OTP_MAX_ATTEMPTS, OTP_RESEND_COOLDOWN_SECONDS, OTP_HMAC_SECRET, PASSWORD_RESET_TTL_MINUTES, STORAGE_DRIVER (local|s3), STORAGE_LOCAL_DIR, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, UPLOAD_MAX_BYTES, UPLOAD_MAX_PIXELS, SIGNED_URL_TTL_SECONDS, CURSOR_HMAC_SECRET, LOG_LEVEL`. Validated at boot by a Zod schema; the process **exits** on invalid/missing config. `.env.example` has placeholders only. Frontend: `NEXT_PUBLIC_API_BASE_URL`.
+`NODE_ENV, PORT, DATABASE_URL (sms_app), MIGRATION_DATABASE_URL (sms_owner), FRONTEND_URL, API_BASE_URL, CORS_ALLOWED_ORIGINS, TRUST_PROXY, SESSION_SECRET, SESSION_ABSOLUTE_TTL_HOURS, SESSION_IDLE_TTL_MINUTES, COOKIE_DOMAIN, COOKIE_SAME_SITE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD, SMTP_FROM_EMAIL, SMTP_FROM_NAME, OTP_TTL_MINUTES, OTP_MAX_ATTEMPTS, OTP_RESEND_COOLDOWN_SECONDS, OTP_HMAC_SECRET, PASSWORD_RESET_TTL_MINUTES, STORAGE_DRIVER (local), STORAGE_LOCAL_DIR (absolute path), UPLOAD_MAX_BYTES, UPLOAD_MAX_PIXELS, CURSOR_HMAC_SECRET, LOG_LEVEL`. Validated at boot by a Zod schema; the process **exits** on invalid/missing config. `.env.example` has placeholders only. Frontend: `NEXT_PUBLIC_API_BASE_URL`.
 
 ## 9. Scripts (root & apps) — must exist
 
@@ -274,6 +285,7 @@ Root: `dev` (docker compose up + both apps) · `lint` · `typecheck` · `test` �
 | 010 | Same-site subdomain (or single-origin proxy) deployment topology |
 | 011 | PostgreSQL 18 `uuidv7()` primary keys |
 | 012 | Prisma 7.10.x pinned; Prisma 8 evaluated only after GA + migration guide |
+| 013 | No object storage in MVP: files on the host's private disk via `STORAGE_DRIVER=local`; `StorageDriver` interface kept, single `local` implementation; S3 driver, `S3_*` env and signed URLs removed |
 
 ## 12. Explicitly forbidden
 Express-specific code outside Nest adapters · CommonJS output · `class-validator` · `localStorage` for auth/PII · `any` without a justified `// eslint-disable-next-line` · raw string-built SQL · `prisma db push` outside throwaway local DBs · editing an applied migration · hard-deleting financial/result/audit rows · reading `school_id` from request input · `npx <pkg>@latest` for framework tools · adding dependencies not listed here without an ADR.

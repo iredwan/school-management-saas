@@ -59,8 +59,6 @@
 | `file-type` | latest (ESM) | **22.2.0** | 2026-10-14 |
 | `multer` (chosen over `busboy`, TRD allows either — Decisions WF-06) | latest | **2.5.0** | 2026-10-22 |
 | `@types/multer` | latest | **2.3.0** | 2026-09-28 |
-| `@aws-sdk/client-s3` | v3 | **3.1159.0** | 2026-10-28 |
-| `@aws-sdk/s3-request-presigner` | v3 | **3.1159.0** | 2026-10-28 |
 | `helmet` | latest | **8.3.0** | 2026-07-12 |
 | `cookie-parser` | latest | **1.4.7** | 2024-10-08 |
 | `otplib` | latest | **13.5.0** | 2026-08-21 |
@@ -120,7 +118,7 @@ Additional: `@hookform/resolvers` 6.0.2 peer `"zod": "^3.25.0 || ^4.0.0"` → Zo
 | Item | Locked when | Note |
 |---|---|---|
 | Dev Compose images `postgres:18`, `axllent/mailpit` | ✔ P0-06 (see **§10**) | Pinned `tag@sha256` in `docker-compose.yml` (TRD §1.1 🔒) |
-| Dev S3 emulator | **P6-01b (ADR)** | None in dev per **ADR-013**: `STORAGE_DRIVER=local`; candidate SeaweedFS (Apache-2.0, active); production provider per D-7 |
+| Dev object storage | **None in MVP (ADR-013 rev. 2026-11-20)** | Files on the host's private disk via `STORAGE_DRIVER=local`; S3 driver, `S3_*` env and signed URLs out of MVP; `@aws-sdk/*` rows removed from this lock |
 | `trivy` | P0-10 | Go/binary tool; pin version in CI image-scan wiring, not npm |
 | Radix primitives (vendored shadcn/ui) | P4-01 | Unified `radix-ui` package stands at 1.8.1 (2026-10-12) as reference; exact primitive versions are pinned when components are vendored |
 

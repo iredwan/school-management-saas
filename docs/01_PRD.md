@@ -137,6 +137,7 @@ The agent MUST NOT build, scaffold, stub or "prepare" any of the following in MV
 17. White-labelling, custom domains per school, per-school theming.
 18. Third-party analytics/tracking scripts. No sensitive value may reach any analytics.
 19. Any paid security SaaS as a hard dependency.
+20. External object storage services (S3, MinIO, SeaweedFS or any emulator) and CDNs. Files live on the hosting server's private disk via the `local` driver (ADR-013).
 
 ## 7. Constraints & assumptions
 - Data subjects are mostly minors → data minimisation; guardian consent and retention policy are product/legal decisions (D-8).

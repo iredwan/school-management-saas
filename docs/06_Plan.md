@@ -23,9 +23,7 @@
 **Next task:** `P0-07` · **Last completed:** `P0-06` · **Updated:** 2026-11-12
 
 ## Blockers
-| Date | Blocker | Needed from |
-|---|---|---|
-| 2026-11-12 | ~~MinIO images unavailable from public registries (Docker Hub 404 for `minio/minio`+`minio/mc`; quay.io 401 anonymous; min.io pushes AIStor)~~ **RESOLVED 2026-11-12 (option C):** ADR-013 — no S3 service in dev compose; `STORAGE_DRIVER=local`; dev emulator decision deferred to P6-01b. | — |
+_(none)_
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
@@ -38,7 +36,7 @@
 | 2026-11-11 | WF-06 | Upload parser: **multer 2.5.0** chosen over `busboy` (both TRD §1.2-allowed); integrates with Nest platform-express `FileInterceptor` + size limits | Either option allowed by TRD; plan rule "log deviations before coding" |
 | 2026-11-12 | WF-07 | TRD §1.5 rule 6 added: no dependency version younger than **14 npm-publish days** may be used (supply-chain protection) | PO directive 2026-11-12; formalizes the P0-03 cutoff (WF-05) as a standing policy |
 | 2026-11-12 | WF-08 | eslint 9.x is upstream-EOL; ESLint 10 migration will be re-evaluated at P0-09 after verifying ESLint 10 support (dependency verification, per ADR-008 practice) | PO directive 2026-11-12 |
-| 2026-11-12 | **ADR-013** | MinIO community image is gone (Docker Hub 404) and went commercial (AIStor); **dev compose has no S3 service**; dev runs on `STORAGE_DRIVER=local`; the dev S3 emulator will be chosen by a separate ADR before P6-02 via new task **P6-01b** (candidate: SeaweedFS, Apache-2.0; final call after production provider **D-7** is known) | PO decision 2026-11-12, option (C); full text `docs/adr/013-dev-storage-without-s3-emulator.md` |
+| 2026-11-12 | **ADR-013 (rev. 2026-11-20)** | MVP-তে কোনো বাইরের object storage নেই (MinIO/SeaweedFS/S3 সব); ফাইল হোস্টের private ডিস্ক ফোল্ডারে; `StorageDriver` ইন্টারফেস থাকবে কিন্তু বাস্তবায়ন শুধু **local**; **S3 ড্রাইভার MVP-র বাইরে** — `S3_*` env ও signed URL সরানো হলো; requirements TRD §3.7; P6-01b বাদ | PO decision 2026-11-20 — supersedes the 2026-11-12 option-(C) choice; full text `docs/adr/013-dev-storage-without-s3-emulator.md` |
 | 2026-11-12 | WF-10 | Local Postgres databases created by `init/00-roles.sh`: **`sms_dev`** and **`sms_test`**, both `OWNER sms_owner` | P0-06 PO rule: agent picks the names and records them |
 | 2026-11-12 | WF-11 | All dev compose services use `restart: unless-stopped` so services come up automatically on the dev machine — **dev compose only, never a production configuration** | P0-06 PO rule |
 
@@ -61,7 +59,7 @@
 - [x] **P0-03** Resolve all 🔒 versions from TRD §1 using `npm view <pkg> version` (inside the allowed range only); write `docs/VERSIONS.lock.md` (name, exact version, date). *Verify:* every ✅ row matches TRD exactly; Prisma trio all `7.10.1`. — ✅ 2026-11-11 8e00240
 - [x] **P0-04** Root ESLint 9 flat config + `typescript-eslint` + Prettier + `lint-staged` + `husky` pre-commit. *Verify:* intentionally bad file fails commit. — ✅ 2026-11-12 1daa765
 - [x] **P0-05** Add `gitleaks` pre-commit/CI config + `.gitleaks.toml`. *Verify:* a fake AWS key in a temp file is blocked. — ✅ 2026-11-12 01279fe
-- [x] **P0-06** `docker-compose.yml`: `postgres:18` (named volume at the PG18 path, `pg_isready` healthcheck, `init/00-roles.sh` creating `sms_owner`/`sms_app` + dev & test DBs) and `mailpit`; images pinned `tag@sha256`; ports bound to `127.0.0.1`; `.env.example` with placeholders, `STORAGE_DRIVER=local` and `S3_*` placeholders. **No S3 emulator service (ADR-013).** *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; `sms_app` role checks (`rolsuper`/`rolbypassrls` false, `CREATE TABLE` denied); init re-runs after `down -v`. — ✅ 2026-11-12 565cb8b
+- [x] **P0-06** `docker-compose.yml`: `postgres:18` (named volume at the PG18 path, `pg_isready` healthcheck, `init/00-roles.sh` creating `sms_owner`/`sms_app` + dev & test DBs) and `mailpit`; images pinned `tag@sha256`; ports bound to `127.0.0.1`; `.env.example` with placeholders, `STORAGE_DRIVER=local` and absolute `STORAGE_LOCAL_DIR`. **No object storage in MVP (ADR-013).** *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; `sms_app` role checks (`rolsuper`/`rolbypassrls` false, `CREATE TABLE` denied); init re-runs after `down -v`. — ✅ 2026-11-12 565cb8b
 - [ ] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types.
 - [ ] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs.
 - [ ] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes.
@@ -136,11 +134,10 @@
 
 ## P6 — Files (backend + FE component)
 - [ ] **P6-01** Contracts + models `file_assets`, `file_asset_variants` + RLS. *Verify:* RLS suite.
-- [ ] **P6-01b** Choose the dev S3 emulator (ADR). Candidates + the production provider; first verify: license, maintenance status, and our required S3 operations (**put, get, delete, presigned URL**); present a proposal **with evidence** — do not self-select. *Verify:* PO-approved ADR recorded in `docs/adr/`.
-- [ ] **P6-02** `StorageDriver` interface + local (private dir) + S3 (emulator chosen in P6-01b) drivers. *Verify:* contract tests run against both.
+- [ ] **P6-02** `StorageDriver` interface + local (private dir) driver **only** (ADR-013; no S3 in MVP). *Verify:* contract tests against the local driver (path traversal, boot validation).
 - [ ] **P6-03** Upload endpoint: streaming limit, temp file, magic-byte detection, allowlist, size/pixel limits, status machine, rate limit, quota. *Verify:* renamed `.exe`/SVG/HTML/oversized/corrupt/zip-bomb-ish files rejected with 413/415/422.
 - [ ] **P6-04** Image pipeline (`sharp`): orient, strip EXIF/GPS, resize, WebP/JPEG, variants. *Verify:* output has no EXIF/GPS; dimensions bounded.
-- [ ] **P6-05** Authorised download/preview + signed URL option + `nosniff`/`attachment` headers; delete; audit events. *Verify:* cross-tenant ID ⇒ 404; guessed key impossible.
+- [ ] **P6-05** Authorised download/preview **streamed via the API** (no direct or signed URLs — ADR-013) + `nosniff`/`attachment` headers; delete; audit events. *Verify:* cross-tenant ID ⇒ 404; guessed key impossible; path traversal blocked.
 - [ ] **P6-06** Orphan/expired cleanup cron + metadata/storage consistency on failures. *Verify:* forced failure leaves no orphan.
 - [ ] **P6-07** FE `FileDropzone` (state machine §6 of AppFlow) with `browser-image-compression` + progress/cancel/retry. *Verify:* component tests for every state; Playwright upload (dev runs against `STORAGE_DRIVER=local`, ADR-013).
 
@@ -209,7 +206,7 @@
 - [ ] **P15-03** Playwright critical journeys (register→verify→setup→student→attendance→invoice→payment→verify→exam→publish→notice→export) + axe on every screen. *Verify:* zero serious/critical a11y violations.
 - [ ] **P15-04** OWASP ZAP baseline on staging; Trivy; `npm audit` gate; dependency review. *Verify:* no High/Critical open.
 - [ ] **P15-05** Performance check: 10k students seed; list p95 ≤ 300 ms; add/adjust indexes. *Verify:* k6 report saved.
-- [ ] **P15-06** Dockerfiles (non-root, minimal) for both apps; production config checklist (HTTPS, cookies, CORS, proxy trust, topology ADR-010). *Verify:* staging stack boots from images.
-- [ ] **P15-07** Backup/restore rehearsal + runbook (`docs/RUNBOOK.md`: migrations, rollback, secret rotation, incident steps). *Verify:* restore into clean DB; app boots.
+- [ ] **P15-06** Dockerfiles (non-root, minimal) for both apps; production config checklist (HTTPS, cookies, CORS, proxy trust, topology ADR-010, **storage dir on a persistent volume/disk with boot validation — ADR-013 §3.7**). *Verify:* staging stack boots from images.
+- [ ] **P15-07** Backup/restore rehearsal + runbook (`docs/RUNBOOK.md`: migrations, rollback, secret rotation, incident steps; **backup covers database and the storage directory together — ADR-013 §3.7**). *Verify:* restore into clean DB; app boots.
 - [ ] **P15-08** Final docs: `API.md` (from OpenAPI), `DATABASE.md`, `SECURITY.md`, `TEST-PLAN.md`, known limitations. *Verify:* Business Spec §15 deliverables checklist complete.
 - [ ] **P15-09** Staging UAT sign-off and release checklist; tag `v1.0.0`. *Verify:* PO approval recorded in Decisions log.
