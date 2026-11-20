@@ -14,6 +14,8 @@
   "scripts": {
     "lint": "eslint .",
     "format": "prettier --write .",
+    "build": "npm run build -w @sms/contracts",
+    "typecheck": "npm run typecheck -w @sms/contracts",
     "prepare": "husky"
   },
   "lint-staged": {
