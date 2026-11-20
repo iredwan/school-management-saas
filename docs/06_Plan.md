@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-07` · **Last completed:** `P0-06` · **Updated:** 2026-11-12
+**Next task:** `P0-07` · **Last completed:** `P0-06` (ADR-013 rev.) · **Updated:** 2026-11-20
 
 ## Blockers
 _(none)_
@@ -50,6 +50,7 @@ _(none)_
 | 2026-11-12 | P0-04 | 1daa765 | ESLint 9.39.5 flat config (type-aware off until tsconfigs exist), prettier 3.9.10, lint-staged 17.6.0, husky 9.1.7, typescript 6.0.3 — all exact from `docs/VERSIONS.lock.md`; peer check passed (typescript-eslint peers allow eslint ^9 + TS <6.1); integrity proof: bad.ts (`any` ×2, unused var) blocked by pre-commit, exit 1, no `--no-verify`; `npm audit --omit=dev` = 0 gate clean (7 moderate are dev-only); note: eslint 9.x is upstream-EOL but locked by TRD/PO; npm's `-w .` unsupported until workspaces exist, used plain root install |
 | 2026-11-12 | P0-05 | 01279fe | gitleaks 8.30.1 (binary present locally; version recorded in VERSIONS.lock.md §9); `.gitleaks.toml` extends default rules; pre-commit runs documented `gitleaks git --pre-commit --staged -v` (read from this version's `--help`; old `protect` subcommand is gone) and fails loudly if binary missing; verify: fake AWS key commit blocked (rule generic-api-key, exit 1), key absent from all history (`git log -p --all` + pickaxe -S: none); P0-10 note added: CI runs pinned binary, not gitleaks-action |
 | 2026-11-12 | P0-06 | 565cb8b | Compose (postgres+mailpit only, ADR-013): images pinned `postgres:18@sha256:e3d24f69…` (PG_VERSION 18.6; volume `/var/lib/postgresql` verified by image inspection) and `axllent/mailpit:v1.33.1@sha256:aef2aacc…`; all ports 127.0.0.1; `init/00-roles.sh` (LF) creates `sms_owner`/`sms_app` + DBs `sms_dev`/`sms_test` from env-only passwords; `.env.example` placeholders + `STORAGE_DRIVER=local` + `S3_*`; verify: both services healthy, Mailpit HTTP 200, sms_app rolsuper/rolbypassrls=f/f, CREATE TABLE denied (permission denied for schema public), `down -v` → roles recreated + marker gone (init re-runs) |
+| 2026-11-20 | P0-06 | 45b9dd9 | ADR-013 revised (supersedes option C): **no object storage in MVP** — local disk only; docs grepped & updated (TRD §1.1/§1.2/§2/§3.5/§5/§8 + new §3.7, §11 ADR row; PRD Non-Goal 20; Schema storage_key note; Plan P6-01b removed, P6-02 local-only, P6-05 no signed URLs, P15-06/07 storage+backup; Business Spec env block + signed-URL notes; VERSIONS.lock aws-sdk rows removed); `.env.example` no `S3_*`, absolute `STORAGE_LOCAL_DIR` (231ee07); verify re-run fresh: healthy×2, Mailpit 200, f/f, CREATE TABLE denied, `down -v` → init re-runs (roles=2, marker gone) |
 
 ---
 
