@@ -91,6 +91,11 @@
 | `msw` | 2.x | **2.15.0** | 2026-07-08 |
 | `@playwright/test` | latest | **1.64.1** | 2026-10-14 |
 | `@axe-core/playwright` | latest | **4.14.0** | 2026-10-15 |
+| `@types/node` (Node 24 line) | 24.x | **24.19.2** | 2026-10-09 |
+| `@types/react` (react 19.2.x) | 19.x | **19.3.0** | 2026-09-09 |
+| `@types/react-dom` (peers `@types/react ^19.3.0`) | 19.x | **19.3.0** | 2026-09-09 |
+| `eslint-plugin-react-hooks` (peer incl. ESLint `^9 \|\| ^10`) | latest | **7.1.1** | 2026-04-17 |
+| `@next/eslint-plugin-next` (lockstep with next 16.3.x; no eslint peer constraint) | 16.3.x | **16.3.8** | 2026-09-30 |
 
 ## 6. Tooling (root) — resolved 🔒 rows
 
