@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-07` · **Last completed:** `P0-06` (ADR-013 rev.) · **Updated:** 2026-11-20
+**Next task:** `P0-08` · **Last completed:** `P0-07` · **Updated:** 2026-11-20
 
 ## Blockers
 _(none)_
@@ -51,6 +51,8 @@ _(none)_
 | 2026-11-12 | P0-05 | 01279fe | gitleaks 8.30.1 (binary present locally; version recorded in VERSIONS.lock.md §9); `.gitleaks.toml` extends default rules; pre-commit runs documented `gitleaks git --pre-commit --staged -v` (read from this version's `--help`; old `protect` subcommand is gone) and fails loudly if binary missing; verify: fake AWS key commit blocked (rule generic-api-key, exit 1), key absent from all history (`git log -p --all` + pickaxe -S: none); P0-10 note added: CI runs pinned binary, not gitleaks-action |
 | 2026-11-12 | P0-06 | 565cb8b | Compose (postgres+mailpit only, ADR-013): images pinned `postgres:18@sha256:e3d24f69…` (PG_VERSION 18.6; volume `/var/lib/postgresql` verified by image inspection) and `axllent/mailpit:v1.33.1@sha256:aef2aacc…`; all ports 127.0.0.1; `init/00-roles.sh` (LF) creates `sms_owner`/`sms_app` + DBs `sms_dev`/`sms_test` from env-only passwords; `.env.example` placeholders + `STORAGE_DRIVER=local` + `S3_*`; verify: both services healthy, Mailpit HTTP 200, sms_app rolsuper/rolbypassrls=f/f, CREATE TABLE denied (permission denied for schema public), `down -v` → roles recreated + marker gone (init re-runs) |
 | 2026-11-20 | P0-06 | 45b9dd9 | ADR-013 revised (supersedes option C): **no object storage in MVP** — local disk only; docs grepped & updated (TRD §1.1/§1.2/§2/§3.5/§5/§8 + new §3.7, §11 ADR row; PRD Non-Goal 20; Schema storage_key note; Plan P6-01b removed, P6-02 local-only, P6-05 no signed URLs, P15-06/07 storage+backup; Business Spec env block + signed-URL notes; VERSIONS.lock aws-sdk rows removed); `.env.example` no `S3_*`, absolute `STORAGE_LOCAL_DIR` (231ee07); verify re-run fresh: healthy×2, Mailpit 200, f/f, CREATE TABLE denied, `down -v` → init re-runs (roles=2, marker gone) |
+| 2026-11-20 | P0-06 | 87be3ca | Docs polish per PO: Business Spec storage bullet → PO's exact sentence; superseded ADR note bullet removed; `bucket`→`directory` wording (BS ×3, TRD S-10) |
+| 2026-11-20 | P0-07 | 9c502f4 | `@sms/contracts`: ESM, tsc (strict, noUncheckedIndexedAccess, nodenext, declaration), exports map (types-first), 15 empty domain `index.ts` + minimal `errors`/`permissions`/`pagination` stubs; zod 4.6.7 exact in peer+dev (VERSIONS.lock version, no new packages); root `build`/`typecheck` scripts delegate to the named workspace; verify: build → dist with 19 `.d.ts`, node import smoke `PAGE_SIZES=[10,25,50,100]` OK, lint+typecheck exit 0, `dist/` already gitignored (`.gitignore:5`); no workspace-ordering issue encountered (root delegates by name) |
 
 ---
 
@@ -61,7 +63,7 @@ _(none)_
 - [x] **P0-04** Root ESLint 9 flat config + `typescript-eslint` + Prettier + `lint-staged` + `husky` pre-commit. *Verify:* intentionally bad file fails commit. — ✅ 2026-11-12 1daa765
 - [x] **P0-05** Add `gitleaks` pre-commit/CI config + `.gitleaks.toml`. *Verify:* a fake AWS key in a temp file is blocked. — ✅ 2026-11-12 01279fe
 - [x] **P0-06** `docker-compose.yml`: `postgres:18` (named volume at the PG18 path, `pg_isready` healthcheck, `init/00-roles.sh` creating `sms_owner`/`sms_app` + dev & test DBs) and `mailpit`; images pinned `tag@sha256`; ports bound to `127.0.0.1`; `.env.example` with placeholders, `STORAGE_DRIVER=local` and absolute `STORAGE_LOCAL_DIR`. **No object storage in MVP (ADR-013).** *Verify:* `docker compose up -d` healthy; Mailpit UI :8025; `sms_app` role checks (`rolsuper`/`rolbypassrls` false, `CREATE TABLE` denied); init re-runs after `down -v`. — ✅ 2026-11-12 565cb8b
-- [ ] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types.
+- [x] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types. — ✅ 2026-11-20 9c502f4
 - [ ] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs.
 - [ ] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes.
 - [ ] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR. **Note (P0-05/WF):** the secrets job runs the pinned **gitleaks binary** (version in `docs/VERSIONS.lock.md` §9) — **not** `gitleaks-action`.
