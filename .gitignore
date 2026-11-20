@@ -9,6 +9,9 @@ dist/
 # Generated Prisma client
 backend/src/generated/prisma/
 
+# Next.js generated types (managed by Next.js — do not track)
+next-env.d.ts
+
 # Private local file storage (never commit user files)
 storage-private/
 
