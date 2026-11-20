@@ -46,6 +46,8 @@
 | `@nestjs/swagger` | newest declaring Nest 12 | **12.0.5** | 2026-10-27 |
 | `@nestjs/throttler` | newest declaring Nest 12 | **6.7.1** | 2026-09-24 |
 | `@nestjs/schedule` | newest declaring Nest 12 | **12.0.2** | 2026-09-14 |
+| `rxjs` (Nest 12 peer `^7.1.0`) | 7.x | **7.8.2** | 2025-02-22 |
+| `reflect-metadata` (Nest 12 peer `^0.1.12 || ^0.2.0`) | latest 0.2.x | **0.2.2** | 2024-03-29 |
 | `nestjs-cls` | newest declaring Nest 12 | **7.0.2** | 2026-10-27 |
 | `nestjs-pino` | latest | **5.3.1** | 2026-10-02 |
 | `pino` | latest | **10.4.0** | 2026-10-02 |
