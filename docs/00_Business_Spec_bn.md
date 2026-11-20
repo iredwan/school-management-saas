@@ -634,14 +634,13 @@ public production deployment-এর আগে ঝুঁকির ভিত্ত
 
 #### Storage, validation ও privacy
 
-- Storage abstraction তৈরি করতে হবে যাতে development-এ private local storage এবং production-এ private S3-compatible object storage (যেমন self-hosted MinIO বা নির্বাচিত provider) ব্যবহার করা যায়। Provider নির্দিষ্ট না হওয়া পর্যন্ত কোনো paid service বাধ্যতামূলক নয়।
-- **ADR-013 নোট (rev. 2026-11-20):** MVP-তে কোনো বাইরের object storage নেই — ফাইল হোস্টের private ডিস্ক ফোল্ডারে (`STORAGE_DRIVER=local`); StorageDriver ইন্টারফেস থাকবে কিন্তু বাস্তবায়ন শুধু local; S3 ড্রাইভার MVP-র বাইরে।
-- Storage bucket/directory private থাকবে। File key random/unguessable হবে; user-supplied filename path হিসেবে ব্যবহার করা যাবে না। Original display filename শুধু sanitized metadata হিসেবে রাখা যেতে পারে।
+- Storage abstraction (StorageDriver ইন্টারফেস) থাকবে; MVP-তে বাস্তবায়ন শুধু private local disk — development ও production উভয় জায়গায় (ADR-013)।
+- Storage directory (MVP: local driver — ADR-013) private থাকবে। File key random/unguessable হবে; user-supplied filename path হিসেবে ব্যবহার করা যাবে না। Original display filename শুধু sanitized metadata হিসেবে রাখা যেতে পারে।
 - Default allowlist: JPG/JPEG, PNG, WebP, PDF; DOCX কেবল প্রয়োজন হলে। SVG, HTML, script, executable ও archive default-এ নিষিদ্ধ।
 - Default max upload size 5 MB; image processing-এর আগে image-এর compressed size ও decoded pixel/dimension limit আলাদাভাবে enforce করতে হবে। Limit environment/config দিয়ে পরিবর্তনযোগ্য হবে।
 - Private file download/preview backend authorization বা short-lived signed URL দিয়ে হবে; signed URL ব্যবহার করলে মেয়াদ সংক্ষিপ্ত এবং tenant/permission যাচাইয়ের পরে তৈরি করতে হবে। Sensitive documents public `frontend/public`-এ রাখা যাবে না। (ADR-013 নোট: MVP-তে signed URL নেই — ডাউনলোড সবসময় authorised API stream-এ।)
 - ফাইলের deletion, student record deletion, retention এবং backup policy লিখিত থাকতে হবে। Storage path সরাসরি API response-এ প্রকাশ না করে authorized download endpoint/URL দিতে হবে।
-- Environment variables-এ storage endpoint, bucket, access key/secret থাকবে; `.env.example`-এ শুধু placeholder থাকবে। Secret frontend bundle বা Git-এ যাবে না।
+- Environment variables-এ storage ডিরেক্টরির পথ (`STORAGE_LOCAL_DIR`) থাকবে; `.env.example`-এ শুধু placeholder থাকবে। Secret frontend bundle বা Git-এ যাবে না।
 
 #### Proposed API
 
@@ -1337,7 +1336,7 @@ pagination is acceptable with indexes and bounded page size.
 -   Next.js SSR/Server Component থেকে API call করলে user-এর cookie নিরাপদে forward করতে হবে এবং user-specific data যেন shared cache-এ না মেশে তা নিশ্চিত করতে হবে।
 -   Security headers: HSTS, nonce/hash-ভিত্তিক CSP (Next.js), `Referrer-Policy`, `Permissions-Policy`, `X-Content-Type-Options`, `frame-ancestors`।
 -   Container image (Dockerfile): non-root user, minimal base image, pinned version; image scan CI-তে।
--   Environment matrix (dev/staging/prod): আলাদা database, secret, OAuth client, SMTP ও storage bucket; staging-এ production data copy করা যাবে না (করতে হলে anonymize)।
+-   Environment matrix (dev/staging/prod): আলাদা database, secret, OAuth client, SMTP ও storage directory; staging-এ production data copy করা যাবে না (করতে হলে anonymize)।
 -   Release ক্রম: migration → backend deploy → frontend deploy; rollback পরিকল্পনা লিখিত (backward-compatible migration, expand/contract)।
 
 ------------------------------------------------------------------------

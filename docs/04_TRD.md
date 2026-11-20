@@ -246,7 +246,7 @@ Exports per domain: Zod request/response schemas + `z.infer` types · `ErrorCode
 | S-07 | Generic responses for register/forgot/login (no enumeration); constant-ish timing |
 | S-08 | CORS exact-origin allowlist; credentials only for that list; CSRF guard on all state-changing calls |
 | S-09 | Helmet headers; `Cache-Control: no-store` on authenticated/sensitive responses; CSP nonce on frontend |
-| S-10 | Uploads: magic-byte + allowlist + size/pixel limits + EXIF/GPS stripped + random keys + private bucket + authorised download + audit |
+| S-10 | Uploads: magic-byte + allowlist + size/pixel limits + EXIF/GPS stripped + random keys + private storage directory + authorised download + audit |
 | S-11 | CSV exports: formula-injection prefixing, row limit, permission scope, UTF-8 BOM, audit |
 | S-12 | Money/result/role/export actions audited (append-only; runtime DB role has no UPDATE/DELETE on `audit_logs`) |
 | S-13 | Payment recorder ≠ verifier unless school override; financial rows never hard-deleted |
