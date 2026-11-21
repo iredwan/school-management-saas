@@ -45,6 +45,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # WF-16: jobs that read @sms/contracts types build it themselves (dist is
+      # gitignored, so a fresh checkout has none; no artifact passing between jobs).
+      - run: npm run build -w @sms/contracts
       - run: npm run typecheck
 
   unit:
@@ -57,7 +60,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Frontend unit tests are wired when the first components land (P4-02).
+      # Backend tests do not read @sms/contracts dist (verified with dist deleted,
+      # 2026-11-21). Frontend unit tests (P4-02) must self-build contracts first.
       - run: npm test -w backend
 
   contracts-consistency:
@@ -83,7 +87,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Stub: Postgres service + migrations + RLS suite land in P1-07/P1-08.
+      # Stub: Postgres service + migrations + RLS suite land in P1-07/P1-08;
+      # self-build @sms/contracts first (WF-16).
       - run: echo "integration stub — wired in P1-07/P1-08"
 
   build:
@@ -109,7 +114,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Stub: Playwright + axe journeys land in P4-07/P15-03.
+      # Stub: Playwright + axe journeys land in P4-07/P15-03;
+      # self-build @sms/contracts first (WF-16).
       - run: echo "e2e stub — wired in P4-07/P15-03"
 
   audit:
