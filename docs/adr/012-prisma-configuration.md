@@ -108,3 +108,83 @@ the `sms_test` database with the two role-split connections (CLI/DDL = `sms_owne
   Prisma and affects every Windows npm-workspaces checkout.
 - If Prisma's Zod/locale or adapter behavior changes in a future 7.x, the pinned spike script
   (`spike/p0-14`) re-proves the assumptions.
+
+## 13. Shadow database and missing `MIGRATION_DATABASE_URL` — real verification (P1-01, 2026-11-23)
+
+### 13.1 `migrate dev` without `CREATEDB` — REAL TEST
+
+Command (throwaway database `p101_shadow_probe`, owner `sms_owner`, no extra privileges):
+
+```
+npm exec -w backend prisma -- migrate dev --create-only --name probe
+```
+
+- **Result: FAILED**, exit code 1.
+- Actual output: `Error: P3014` — `Prisma Migrate could not create the shadow database. Please make sure the
+  database user has permission to create databases.` — original error: `ERROR: permission denied to create database`.
+- Official docs (Prisma ORM v7, `prisma-migrate/understanding-prisma-migrate/shadow-database`): for PostgreSQL
+  the migration user "must be a super user or have `CREATEDB` privilege" when Prisma creates the shadow
+  database itself. The docs' own example of the failure matches our output (`permission denied to create database`).
+
+### 13.2 `shadowDatabaseUrl` — REAL TEST (probe rerun with a dedicated shadow DB)
+
+Setup: throwaway DBs `p101_shadow_probe` (migration target) and `p101_shadow_db` (shadow), both owned by
+`sms_owner`; environment `SHADOW_DATABASE_URL` set inline; **no `CREATEDB` granted**.
+
+```
+npm exec -w backend prisma -- migrate dev --create-only --name probe
+```
+
+- **Result: SUCCESS**, exit code 0 — no `CREATEDB` required when `shadowDatabaseUrl` points at a database the
+  migration user can already manipulate (it owns it).
+- Behavior confirmed from docs + observation: with `shadowDatabaseUrl` the shadow database is **reset at the
+  start of `migrate dev`** (contents dropped, not the database), and `url` must never equal `shadowDatabaseUrl`
+  (docs warning: data loss). The shadow DB is used only by `migrate dev`/`migrate diff` — **`migrate deploy`,
+  `migrate resolve` and production never touch it**.
+- Documentation reference: `docs.nestjs.com` is irrelevant here; the authoritative page is
+  `https://www.prisma.io/docs/orm/v7/prisma-migrate/understanding-prisma-migrate/shadow-database`
+  (sections: "How the shadow database works", "Manually configuring the shadow database",
+  "Shadow database user permissions").
+
+**Recommendation (awaiting PO decision — not implemented):** create a dev-only `sms_shadow` database
+(owned by `sms_owner`) in the compose init script, add `SHADOW_DATABASE_URL` to `.env.example`, and pass
+`shadowDatabaseUrl` in `prisma.config.ts`. No `CREATEDB` grant is required for `sms_owner` with this setup.
+
+### 13.3 `MIGRATION_DATABASE_URL` missing/empty — REAL TEST
+
+```
+$env:MIGRATION_DATABASE_URL = ''   # config falls back to datasource.url = ''
+npm exec -w backend prisma -- migrate deploy
+```
+
+- **Result: FAILED**, exit code 1 — and the failure is **misleading**: the Datasource line resolved to
+  `PostgreSQL database "sms_test"` with **`sms_owner`** credentials (stale ambient values), failing with
+  `P1000: Authentication failed ... credentials for "sms_owner" are not valid` — even though the rotated
+  credentials in `.env` were valid at that moment for the intended target.
+- Mechanism (observed): with `datasource.url = ''`, Prisma does **not** raise a "URL missing" configuration
+  error; it falls back to ambient environment values (`DATABASE_URL` and previously loaded `process.env`
+  state — Node's `process.loadEnvFile()` does **not** overwrite pre-existing environment variables), so
+  stale/rotated values surface as unrelated authentication errors.
+- A second probe with `MIGRATION_DATABASE_URL=''` but a valid `DATABASE_URL` pointing at a throwaway DB
+  owned by `sms_app` showed `migrate deploy` would run as the **runtime role** — i.e. the fallback silently
+  changes the executing role. Both behaviors are hazardous (confusing error; wrong-role DDL).
+
+### 13.4 Documented remedy? — limitation + proposal
+
+- The Prisma v7 config docs do **not** document a first-class "required URL" validation for
+  `prisma.config.ts`. The documented `env()` helper **throws** when a variable is missing (a clean error),
+  but using it for `datasource.url` breaks DB-free `prisma generate` in CI (Phase 3/P1-01b requirement).
+- **Proposal (not implemented — PO decision):** keep `process.env.MIGRATION_DATABASE_URL ?? ''` so
+  `generate`/`typecheck`/`build` stay database-free, and document in the ADR that DB-bound commands
+  (`migrate deploy/dev/status`) require `MIGRATION_DATABASE_URL` to be set; optionally add a guard in the
+  P1-08 `PrismaService`/CLI wrapper scripts (not `postinstall`) that fails with a clear message when a
+  DB-bound command runs with an empty URL.
+
+### 13.5 Evidence classification
+
+- **Real tests (this spike):** P3014 failure (13.1); shadowDatabaseUrl success without CREATEDB (13.2);
+  missing-URL fallback + misleading P1000 (13.3).
+- **Official documentation:** shadow DB lifecycle/reset semantics, CREATEDB requirement, workarounds
+  (13.1–13.2 references).
+- **Recommendations (PO decision pending):** dev-only `sms_shadow` DB (13.2 recommendation); documented
+  limitation + optional guard for missing URL (13.4).
