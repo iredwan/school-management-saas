@@ -9,7 +9,8 @@
     "start:prod": "node dist/main.js",
     "test": "vitest run",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "generate": "prisma generate"
+    "generate": "prisma generate",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.5.1",

@@ -59,3 +59,149 @@ enum academic_year_status {
   active
   closed
 }
+
+// ---------------------------------------------------------------------------
+// Global auth & identity tables (05_Schema.md Â§3.1) â€” no school_id, no RLS.
+// Reachable only through the future AuthModule repositories.
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email           String   @unique
+  emailVerifiedAt DateTime? @db.Timestamptz(6) @map("email_verified_at")
+  name            String
+  status          school_status @default(active)
+  platformRole    platform_role @default(none) @map("platform_role")
+  locale          String   @default("bn")
+  lastLoginAt     DateTime? @db.Timestamptz(6) @map("last_login_at")
+  createdAt       DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt       DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  passwordCredential      PasswordCredential?
+  totpCredential          UserTotpCredential?
+  authSessions            AuthSession[]
+  oauthAccounts           OauthAccount[]
+  emailVerificationOtps   EmailVerificationOtp[]
+  passwordResetTokens     PasswordResetToken[]
+  recoveryCodes           UserRecoveryCode[]
+
+  @@map("users")
+}
+
+model PasswordCredential {
+  userId            String   @id @db.Uuid @map("user_id")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passwordHash      String   @map("password_hash")
+  passwordChangedAt DateTime @default(now()) @db.Timestamptz(6) @map("password_changed_at")
+  createdAt         DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt         DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@map("password_credentials")
+}
+
+model OauthAccount {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String   @db.Uuid @map("user_id")
+  user           User     @relation(fields: [userId], references: [id])
+  provider       String
+  providerUserId String   @map("provider_user_id")
+  emailAtLink    String   @map("email_at_link")
+  createdAt      DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt      DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model AuthSession {
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId            String   @db.Uuid @map("user_id")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash         Bytes    @unique @map("token_hash")
+  activeSchoolId    String?  @db.Uuid @map("active_school_id")
+  lastSeenAt        DateTime @db.Timestamptz(6) @map("last_seen_at")
+  idleExpiresAt     DateTime @db.Timestamptz(6) @map("idle_expires_at")
+  absoluteExpiresAt DateTime @db.Timestamptz(6) @map("absolute_expires_at")
+  reauthAt          DateTime? @db.Timestamptz(6) @map("reauth_at")
+  revokedAt         DateTime? @db.Timestamptz(6) @map("revoked_at")
+  revokedReason     String?  @map("revoked_reason")
+  ip                String?  @db.Inet
+  userAgent         String?  @map("user_agent")
+  csrfSecretHash    Bytes    @map("csrf_secret_hash")
+  createdAt         DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt         DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@index([absoluteExpiresAt])
+  @@map("auth_sessions")
+}
+
+model EmailVerificationOtp {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId        String   @db.Uuid @map("user_id")
+  user          User     @relation(fields: [userId], references: [id])
+  codeHmac      Bytes    @map("code_hmac")
+  expiresAt     DateTime @db.Timestamptz(6) @map("expires_at")
+  attempts      Int      @default(0) @db.SmallInt
+  maxAttempts   Int      @default(5) @db.SmallInt @map("max_attempts")
+  consumedAt    DateTime? @db.Timestamptz(6) @map("consumed_at")
+  invalidatedAt DateTime? @db.Timestamptz(6) @map("invalidated_at")
+  sentAt        DateTime @default(now()) @db.Timestamptz(6) @map("sent_at")
+  createdAt     DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt     DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@map("email_verification_otps")
+}
+
+model PasswordResetToken {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String   @db.Uuid @map("user_id")
+  user        User     @relation(fields: [userId], references: [id])
+  tokenHash   Bytes    @unique @map("token_hash")
+  expiresAt   DateTime @db.Timestamptz(6) @map("expires_at")
+  usedAt      DateTime? @db.Timestamptz(6) @map("used_at")
+  requestedIp String?  @db.Inet @map("requested_ip")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("password_reset_tokens")
+}
+
+model OauthFlowState {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  stateHash      Bytes    @unique @map("state_hash")
+  nonceHash      Bytes    @map("nonce_hash")
+  codeVerifierEnc Bytes   @map("code_verifier_enc")
+  nextPath       String?  @map("next_path")
+  expiresAt      DateTime @db.Timestamptz(6) @map("expires_at")
+  consumedAt     DateTime? @db.Timestamptz(6) @map("consumed_at")
+  createdAt      DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt      DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@map("oauth_flow_states")
+}
+
+model UserTotpCredential {
+  userId      String   @id @db.Uuid @map("user_id")
+  user        User     @relation(fields: [userId], references: [id])
+  secretEnc   Bytes    @map("secret_enc")
+  confirmedAt DateTime? @db.Timestamptz(6) @map("confirmed_at")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@map("user_totp_credentials")
+}
+
+model UserRecoveryCode {
+  id       String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId   String   @db.Uuid @map("user_id")
+  user     User     @relation(fields: [userId], references: [id])
+  codeHash Bytes    @map("code_hash")
+  usedAt   DateTime? @db.Timestamptz(6) @map("used_at")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([userId, codeHash])
+  @@map("user_recovery_codes")
+}
