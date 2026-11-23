@@ -10,3 +10,52 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum school_status {
+  pending
+  active
+  suspended
+  archived
+}
+
+enum user_status {
+  active
+  disabled
+}
+
+enum platform_role {
+  none
+  super_admin
+}
+
+enum role_key {
+  school_admin
+  teacher
+  accountant
+}
+
+enum membership_status {
+  active
+  suspended
+  removed
+}
+
+enum gender {
+  male
+  female
+  other
+  unspecified
+}
+
+enum person_status {
+  active
+  inactive
+  graduated
+  transferred
+}
+
+enum academic_year_status {
+  planned
+  active
+  closed
+}

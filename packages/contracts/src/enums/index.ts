@@ -1,0 +1,64 @@
+import { z } from "zod";
+
+export const schoolStatusValues = [
+  "pending",
+  "active",
+  "suspended",
+  "archived",
+] as const;
+export type SchoolStatus = (typeof schoolStatusValues)[number];
+export const schoolStatusSchema = z.enum(schoolStatusValues);
+
+export const userStatusValues = ["active", "disabled"] as const;
+export type UserStatus = (typeof userStatusValues)[number];
+export const userStatusSchema = z.enum(userStatusValues);
+
+export const platformRoleValues = ["none", "super_admin"] as const;
+export type PlatformRole = (typeof platformRoleValues)[number];
+export const platformRoleSchema = z.enum(platformRoleValues);
+
+export const roleKeyValues = ["school_admin", "teacher", "accountant"] as const;
+export type RoleKey = (typeof roleKeyValues)[number];
+export const roleKeySchema = z.enum(roleKeyValues);
+
+export const membershipStatusValues = [
+  "active",
+  "suspended",
+  "removed",
+] as const;
+export type MembershipStatus = (typeof membershipStatusValues)[number];
+export const membershipStatusSchema = z.enum(membershipStatusValues);
+
+export const genderValues = ["male", "female", "other", "unspecified"] as const;
+export type Gender = (typeof genderValues)[number];
+export const genderSchema = z.enum(genderValues);
+
+export const personStatusValues = [
+  "active",
+  "inactive",
+  "graduated",
+  "transferred",
+] as const;
+export type PersonStatus = (typeof personStatusValues)[number];
+export const personStatusSchema = z.enum(personStatusValues);
+
+export const academicYearStatusValues = [
+  "planned",
+  "active",
+  "closed",
+] as const;
+export type AcademicYearStatus = (typeof academicYearStatusValues)[number];
+export const academicYearStatusSchema = z.enum(academicYearStatusValues);
+
+export const dbEnumValues = {
+  school_status: schoolStatusValues,
+  user_status: userStatusValues,
+  platform_role: platformRoleValues,
+  role_key: roleKeyValues,
+  membership_status: membershipStatusValues,
+  gender: genderValues,
+  person_status: personStatusValues,
+  academic_year_status: academicYearStatusValues,
+} as const;
+
+export type DbEnumName = keyof typeof dbEnumValues;

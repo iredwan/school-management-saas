@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "build": "npm run build -w @sms/contracts && npm run build -w backend && npm run build -w frontend",
-    "test": "npm run test -w backend",
+    "test": "npm run build -w @sms/contracts && npm run test -w backend",
     "typecheck": "npm run build -w @sms/contracts && npm run typecheck -w @sms/contracts && npm run typecheck -w backend && npm run typecheck -w frontend",
     "prepare": "husky"
   },

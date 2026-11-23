@@ -66,8 +66,10 @@ jobs:
       # P1-01b: generate before backend tests (P1-02+ tests will import the
       # generated client); needs no database connection.
       - run: npm run generate -w backend
-      # Backend tests do not read @sms/contracts dist (verified with dist deleted,
-      # 2026-11-21). Frontend unit tests (P4-02) must self-build contracts first.
+      # WF-16: the P1-02 enums consistency spec imports @sms/contracts dist.
+      - run: npm run build -w @sms/contracts
+      # Backend tests do not otherwise read @sms/contracts dist (verified with
+      # dist deleted, 2026-11-21). Frontend unit tests (P4-02) self-build first.
       - run: npm test -w backend
 
   contracts-consistency:
@@ -80,8 +82,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Stub: Prisma-enum/contracts consistency test lands with P1-02.
-      - run: echo "contracts-consistency stub — wired in P1-02"
+      # P1-02: dedicated guard — Prisma schema enums must match @sms/contracts
+      # exactly (no database connection required). WF-16: the spec imports
+      # @sms/contracts dist — self-build it first.
+      - run: npm run build -w @sms/contracts
+      - run: npm test -w backend -- src/database/enums.consistency.spec.ts
 
   integration:
     needs: install
