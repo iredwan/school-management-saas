@@ -20,12 +20,10 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P0-10` · **Last completed:** `P0-09` · **Updated:** 2026-11-20
+**Next task:** `P0-11` · **Last completed:** `P0-10` · **Updated:** 2026-11-23
 
 ## Blockers
-| Date | Blocker | Needed from |
-|---|---|---|
-| 2026-11-21 | **P0-10 Verify pending first CI run:** `origin` exists (`github.com/iredwan/school-management-saas`, default branch `main`); the fresh-state dependency-order fix is committed (`c356275` — see progress log). **PO pushes `main`** (`c356275`, `6074e6e`, `01743e1`, plus `d827ef7`); then PO shares (1) the green run on `main` and (2) the dummy-PR run result; only then is P0-10 ticked. | Product Owner (push + share run results) |
+_(none)_
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
@@ -43,6 +41,7 @@
 | 2026-11-20 | WF-12 | Next telemetry disabled at project level: `process.env.NEXT_TELEMETRY_DISABLED ??= '1'` at the top of `frontend/next.config.ts` (runs in every `next` CLI invocation before the telemetry check; committed + cross-platform, no extra tooling) | PO rule 3 (P0-09); env-file alternative would be gitignored or need cross-env |
 | 2026-11-20 | WF-13 | `eslint-config-next` is **not** installed; root flat config wires only the three minimal plugins (jsx-a11y 6.10.2, react-hooks 7.1.1, @next/eslint-plugin-next 16.3.8 — all locked) | eslint-config-next would drag a duplicate preset/peer stack over the existing root ESLint 9 flat config |
 | 2026-11-21 | WF-15 | **Default branch = `main`** (local, `origin`, and the CI `push` trigger all track `main`; the pre-2026-11-21 `master` trigger line was fixed in ci.yml) | PO decision 2026-11-21 |
+| 2026-11-23 | WF-17 | CI actions are **pinned by commit SHA**, so GitHub does not auto-update them; **adding the Dependabot `github-actions` ecosystem is required before P15-04** (not created now) | PO directive 2026-11-23 |
 | 2026-11-12 | **ADR-013 (rev. 2026-11-20)** | MVP-তে কোনো বাইরের object storage নেই (MinIO/SeaweedFS/S3 সব); ফাইল হোস্টের private ডিস্ক ফোল্ডারে; `StorageDriver` ইন্টারফেস থাকবে কিন্তু বাস্তবায়ন শুধু **local**; **S3 ড্রাইভার MVP-র বাইরে** — `S3_*` env ও signed URL সরানো হলো; requirements TRD §3.7; P6-01b বাদ | PO decision 2026-11-20 — supersedes the 2026-11-12 option-(C) choice; full text `docs/adr/013-dev-storage-without-s3-emulator.md` |
 | 2026-11-12 | WF-10 | Local Postgres databases created by `init/00-roles.sh`: **`sms_dev`** and **`sms_test`**, both `OWNER sms_owner` | P0-06 PO rule: agent picks the names and records them |
 | 2026-11-12 | WF-11 | All dev compose services use `restart: unless-stopped` so services come up automatically on the dev machine — **dev compose only, never a production configuration** | P0-06 PO rule |
@@ -66,6 +65,7 @@
 | 2026-11-20 | P0-09 | 92d6a39 | Security bumps installed exact: next 16.4.6, Nest quartet 12.5.1 (lockstep). Verify: `npm ls next @nestjs/core @nestjs/common react` → single deduped copies; `npm audit signatures` exit 0 (131 verified attestations); `npm audit --omit=dev --audit-level=high` → **0 vulnerabilities, exit 0**; root build/lint/typecheck exit 0; backend vitest 1/1; dev servers: backend :4000 → 200 `{"status":"ok"}`, frontend :3000 → HEAD 200 |
 | 2026-11-20 | P0-10 | ecc0613 | `.github/workflows/ci.yml` written (11 jobs per TRD §10): install / lint / typecheck / unit (backend vitest; FE unit from P4-02) / build (root chain) / **audit** (`--omit=dev --audit-level=high`) / **secrets** (pinned gitleaks 8.30.1 binary from official release tarball — NOT gitleaks-action; full-history `gitleaks git .`) + labelled stubs (contracts-consistency→P1-02, integration→P1-07/08, e2e→P4-07/P15-03, image-scan→P15-06); Node 24 via `.nvmrc`; actions tag-pinned (SHA-pinning deferred to P15 hardening). **Not ticked:** Verify "green on a dummy PR" blocked — no git remote (Blockers row) |
 | 2026-11-21 | P0-10 | 01743e1 | Remediation per PO: push trigger -> main (WF-15); all uses: pinned to full commit SHAs verified via git ls-remote + GitHub API (actions/checkout@11d5960a... = tag v4; actions/setup-node@49933ea5... = tag v4), original tag in a comment; workflow-level permissions: contents: read (no job needs more); gitleaks tarball verified against the official gitleaks_8.30.1_checksums.txt (551f6fc8... = linux_x64) before extraction; PO pushes main and shares run results - P0-10 tick deferred until then (6074e6e) |
+| 2026-11-23 | P0-10 | — | **Verify complete — main run ও PR run সবুজ (PO-reported; agent cannot view GitHub).** CI executed on `main` push and a dummy PR after the dependency-order fix; all jobs green. Blocker cleared |
 | 2026-11-21 | WF-16 | Per-job self-contained contracts build: any job reading @sms/contracts types (typecheck now; integration/e2e when wired) runs `npm run build -w @sms/contracts` itself — no cross-job artifact/cache passing (simplest, hermetic, no stale-artifact risk). Proven dist-independent (2026-11-21, run with `packages/contracts/dist` deleted): root `lint` and backend `test`. Root `test` script added (`npm run test -w backend`) | CI failure: typecheck job TS2307 on fresh checkout — dist is gitignored, ordering existed only in the root build chain |
 | 2026-11-21 | P0-10 | c356275 | Root `typecheck` now self-builds contracts first; root `test` script added; ci.yml typecheck job self-builds contracts (WF-16); integration/e2e stubs annotated. **Fresh-state proof** (after `git clean -xdf -e .env` + `npm ci`): dry-run list reviewed; lint 0 (no dist), typecheck 0 — frontend passed with **no** `next-env.d.ts` and **no** `.next/` (include entries optional on fresh clone; regenerate on next build/dev), test 1/1, build 0, tree clean |
 
@@ -81,7 +81,7 @@
 - [x] **P0-07** Create `packages/contracts` (ESM, `tsc` build, exports map, empty domain folders, `errors`, `permissions`, `pagination` stubs). *Verify:* `npm run build -w @sms/contracts` emits `dist` with types. — ✅ 2026-11-20 9c502f4
 - [x] **P0-08** Scaffold `backend/` with NestJS 12 **ESM + Vitest** (via `nest new` ESM option or manual), pinned to 12.1.1; set tsconfig per TRD §3.1; health endpoint `GET /health/live`. *Verify:* `npm run start:dev` serves 200; `npm test` runs. — ✅ 2026-11-20 b2269b7
 - [x] **P0-09** Scaffold `frontend/` Next.js 16.3.x (App Router, TS, Tailwind 4, Turbopack, `src/` dir, no default CSS/fonts clutter); remove demo content. *Verify:* `npm run build -w frontend` passes. — ✅ 2026-11-20 8203742
-- [ ] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR. **Note (P0-05/WF):** the secrets job runs the pinned **gitleaks binary** (version in `docs/VERSIONS.lock.md` §9) — **not** `gitleaks-action`.
+- [x] **P0-10** GitHub Actions `ci.yml` with jobs from TRD §10 (stub jobs allowed where code doesn't exist yet). *Verify:* green on a dummy PR. **Note (P0-05/WF):** the secrets job runs the pinned **gitleaks binary** (version in `docs/VERSIONS.lock.md` §9) — **not** `gitleaks-action`. — ✅ 2026-11-23 ecc0613+c356275 (green runs **PO-reported**: `main` push run + dummy PR run both green)
 - [ ] **P0-11** Root `README.md` setup section (copy from Business Spec §16, updated for workspaces/compose/NestJS). *Verify:* a clean clone follows it successfully.
 - [ ] **P0-12** **Spike — Nest 12 + Zod:** prove `@Body({ schema })` with the Standard Schema pipe, Zod `.strict()` error mapping to `fieldErrors`, and OpenAPI generation from Zod. Record result + chosen approach in `docs/adr/003-validation.md`. *Verify:* a demo endpoint returns the standard error envelope on invalid input.
 - [ ] **P0-13** **Spike — DI under Vitest:** prove `@Inject(Token)` injection works in unit tests and e2e (Supertest) with ESM `.js` imports. Record in ADR. *Verify:* sample service test passes.
