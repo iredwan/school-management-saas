@@ -150,6 +150,14 @@ npm exec -w backend prisma -- migrate dev --create-only --name probe
 (owned by `sms_owner`) in the compose init script, add `SHADOW_DATABASE_URL` to `.env.example`, and pass
 `shadowDatabaseUrl` in `prisma.config.ts`. No `CREATEDB` grant is required for `sms_owner` with this setup.
 
+**IMPLEMENTED (PO acceptance, 2026-11-23):** `init/00-roles.sh` now creates `sms_shadow`
+(`OWNER sms_owner`, no role-attribute changes); `SHADOW_DATABASE_URL` present in `.env.example` (and local
+`.env`); `prisma.config.ts` passes it through whenever set. Re-verified with a **real** migration run:
+`migrate dev --create-only` against a fresh throwaway target succeeded (exit 0, no `P3014`), the shadow
+database was **reset** by the run (a deliberately pre-created dummy table inside `sms_shadow` was wiped),
+the migration history applied to the throwaway, and afterwards: `sms_owner.rolcreatedb` still `false`, no
+leftover `prisma_migrate_shadow_db_*` databases, `sms_dev`/`sms_test` untouched, probe artifacts removed.
+
 ### 13.3 `MIGRATION_DATABASE_URL` missing/empty — REAL TEST
 
 ```
