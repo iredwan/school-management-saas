@@ -37,7 +37,7 @@ against the official Nest 12 documentation:
 2. Schemas are authored in **`@sms/contracts`** (domain folders), typed with `z.infer`, and imported by
    both backend controllers and frontend forms. `class-validator`/DTO-class validation is not used.
 3. Strictness: request-body schemas use **`z.strictObject()`** (Zod 4; equivalent to the old
-   `.strict()`), so unknown keys are rejected rather than stripped (TRD §3.5, S-06 posture).
+   `.strict()`), so unknown keys are rejected rather than stripped (TRD §3.5, S-04 posture).
 4. Error mapping (P2-04 implements permanently): the pipe is configured with an `exceptionFactory`
    that returns **`UnprocessableEntityException` (422)** carrying exactly the TRD envelope:
    `{ error: { code: 'VALIDATION_ERROR', message: 'Validation failed', fieldErrors }, meta: { requestId } }`.

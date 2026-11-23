@@ -106,7 +106,7 @@ _(none)_
 - [ ] **P2-01** Config module: Zod env schema (TRD §8), fail-fast boot, `.env.example`. *Verify:* missing var ⇒ process exits with clear message.
 - [ ] **P2-02** Pino logging with redaction + request-id middleware + `X-Request-Id`. *Verify:* log snapshot test shows no cookie/authorization/password.
 - [ ] **P2-03** Security middleware: Helmet, body-size limit, cookie-parser, CORS allowlist. *Verify:* disallowed origin gets no ACAO header; headers snapshot.
-- [ ] **P2-04** `AppError` + error codes (contracts) + `AllExceptionsFilter` + response envelope interceptor. *Verify:* unit tests for each status mapping; no stack in prod mode.
+- [ ] **P2-04** `AppError` + error codes (contracts) + `AllExceptionsFilter` + response envelope interceptor. *Verify:* unit tests for each status mapping; no stack in prod mode. **Note (P0-12 spike):** unknown-key errors arrive with the key inside the message and an EMPTY path (Zod 4) — the pipe extracts it (see ADR-003); a pinned test must lock this behavior, and Zod's error messages/locale must not be changed while it works this way.
 - [ ] **P2-05** Pagination helper + `PageQuerySchema` + sort-allowlist + LIKE-escape util + cursor sign/verify. *Verify:* unit tests incl. malformed/forged cursor.
 - [ ] **P2-06** Request context (`nestjs-cls`) + decorators `@Public`, `@CurrentUser`, `@CurrentTenant`, `@RequirePermission`, `@Idempotent`, `@Audit`. *Verify:* decorator metadata tests.
 - [ ] **P2-07** `ThrottlerModule` with named limits (TRD §3.6) + `Retry-After`. *Verify:* 11th login attempt ⇒ 429.
