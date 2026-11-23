@@ -48,6 +48,9 @@ jobs:
       # WF-16: jobs that read @sms/contracts types build it themselves (dist is
       # gitignored, so a fresh checkout has none; no artifact passing between jobs).
       - run: npm run build -w @sms/contracts
+      # P1-01b: the backend typecheck reads the generated Prisma client
+      # (src/generated/prisma is gitignored); generate needs no database.
+      - run: npm run generate -w backend
       - run: npm run typecheck
 
   unit:
@@ -60,6 +63,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # P1-01b: generate before backend tests (P1-02+ tests will import the
+      # generated client); needs no database connection.
+      - run: npm run generate -w backend
       # Backend tests do not read @sms/contracts dist (verified with dist deleted,
       # 2026-11-21). Frontend unit tests (P4-02) must self-build contracts first.
       - run: npm test -w backend
@@ -101,6 +107,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # P1-01b: nest build compiles src/generated/prisma (gitignored) — generate first.
+      - run: npm run generate -w backend
       - run: npm run build
       # Docker image builds are added with the Dockerfiles in P15-06.
 
