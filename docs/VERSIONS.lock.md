@@ -53,6 +53,7 @@
 | `pino` | latest | **10.4.0** | 2026-10-02 |
 | `pino-http` | latest | **11.0.0** | 2025-10-04 |
 | `pg` | 8.x | **8.23.1** | 2026-09-30 |
+| `@types/pg` (types for pg 8.x; matches pg 8.23.1) | 8.x | **8.23.1** | 2026-08-17 |
 | `argon2` | latest 0.4x | **0.45.1** | 2026-07-21 |
 | `openid-client` | v6 line | **6.8.8** | 2026-09-05 |
 | `nodemailer` | latest | **10.2.1** | 2026-10-22 |
