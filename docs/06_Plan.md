@@ -23,7 +23,9 @@
 **Next task:** `P1-01` · **Last completed:** `P0-14` · **Updated:** 2026-11-23
 
 ## Blockers
-_(none)_
+| Date | Blocker | Needed from |
+|---|---|---|
+| 2026-11-23 | **`npm audit --omit=dev` fails: `effect <=3.22.0` ReDoS (high)** — prod-reachable because `@prisma/client@7.10.1` declares an OPTIONAL peer `prisma: "*"` (npm installs it) → `@prisma/config@7.10.1` → `effect@3.20.0`, and `@prisma/config` pins `effect` **exactly** (no range). No newer Prisma 7.x exists (8.0-RC rejected by TRD); `npm audit fix --force` (prisma@6.12.0 downgrade) rejected. Options: **(A)** root `overrides: { "effect": "3.22.5" }` (fixed 2026-11-19; security exception per WF-14 pattern; verify @prisma/config loads — RECOMMENDED), **(B)** gate exception for this advisory (weakens the gate), **(C)** wait for a Prisma 7.x with fixed effect (gate fails meanwhile). Note: actual exploitability in our app is negligible (effect Schema.TemplateLiteral is only exercised by config-schema validation of our static TS config), but the gate is policy. | Product Owner (before P2-14/CI merge) |
 
 ## Decisions log
 | Date | ID | Decision / deviation | Reason |
