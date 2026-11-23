@@ -68,6 +68,7 @@
 | `otplib` | latest | **13.5.0** | 2026-08-21 |
 | `vitest` | latest (Node 24 compatible) | **5.0.5** | 2026-10-15 |
 | `supertest` | latest | **7.3.1** | 2026-10-02 |
+| `@types/supertest` (types for supertest 7.x; no peer constraints) | latest | **7.2.1** | 2026-07-14 |
 | `@vitest/coverage-v8` | latest (lockstep with vitest) | **5.0.5** | 2026-10-15 |
 
 ## 5. Frontend (`frontend/`) — resolved 🔒 rows
