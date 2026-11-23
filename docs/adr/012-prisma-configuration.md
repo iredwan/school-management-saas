@@ -84,8 +84,8 @@ the `sms_test` database with the two role-split connections (CLI/DDL = `sms_owne
     as an ignored directory, the paths it visits (`node_modules/backend/package.json`) do not match
     index paths (`backend/package.json`), so tracked files are treated as untracked and deleted
     (12 files wiped, incl. `backend/package.json`, `prisma.config.ts`, `schema.prisma`, `src/**`;
-    restored from the index). **Proposal: forbid `git clean -xdf` in this repository; verify
-    fresh-state with a fresh temp clone (P0-11 pattern) instead.** PO decision pending.
+    restored from the index). **Accepted (WF-20, 2026-11-23): `git clean -xdf` is forbidden in this
+    repository; fresh-state verification uses a fresh temp clone (P0-11 pattern).**
 
 ## Decision summary
 
