@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P1-01` · **Last completed:** `P0-11` · **Updated:** 2026-11-23
+**Next task:** `P0-12` · **Last completed:** `P0-11` · **Updated:** 2026-11-23
 
 ## Blockers
 _(none)_
