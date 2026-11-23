@@ -141,6 +141,7 @@ Public routes are explicit: `@Public()`.
 2. **Repository layer:** repositories obtain a Prisma client via `db.forTenant()` that injects the tenant into every statement.
 3. **Database layer (authoritative): PostgreSQL Row-Level Security** on every tenant-owned table, `FORCE ROW LEVEL SECURITY`, runtime role `sms_app` is **not** the table owner and has **no `BYPASSRLS`**. Policies read `app.current_school_id()` (see `05_Schema.md` §3). Tenant-composite foreign keys make cross-school references impossible.
 4. **Tests:** an automated suite proves (a) every table with a `school_id` column has RLS enabled+forced+policy, (b) a client with school A's context gets zero rows/404 for school B's IDs across every list/detail/mutation endpoint.
+5. **Raw SQL (ADR-012):** the `forTenant()` query extension does **not** intercept `$queryRaw`/`$executeRaw`; raw database access is allowed **only** inside `tenantTransaction(base, schoolId, fn)` (interactive transaction that sets `app.current_school_id` first). The `*Unsafe` variants (`$queryRawUnsafe`, `$executeRawUnsafe`) are **forbidden outright**. Enforced by lint (P1-08b).
 
 Reference implementation (Prisma client extension — verify behaviour in `P1-08`):
 
