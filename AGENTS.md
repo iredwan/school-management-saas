@@ -50,3 +50,5 @@ Local services: Postgres (compose), Mailpit UI `http://localhost:8025`. No S3 em
 
 ## 7. Reporting style
 Be concise. After each task report: task ID, what changed, how verified, and the next task. Surface risks early. Never claim a task is done without having run its Verify step.
+
+- **Docker safety:** never run `docker compose down -v` or any volume-deleting command without explicit PO permission. In temp-clone tests always use a separate project name (`docker compose -p <temp-name> ...`).
