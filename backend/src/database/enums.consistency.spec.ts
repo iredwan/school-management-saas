@@ -61,7 +61,7 @@ describe("P1-02: Prisma enum <-> @sms/contracts consistency", () => {
   const prismaEnums = parsePrismaEnums(readFileSync(schemaPath, "utf8"));
   const contractNames = Object.keys(dbEnumValues).sort();
 
-  it("parses exactly the eight expected enums from schema.prisma, by name", () => {
+  it("parses exactly the expected enums from schema.prisma, by name", () => {
     const prismaNames = [...prismaEnums.keys()].sort();
     expect(prismaNames).toEqual(contractNames);
   });

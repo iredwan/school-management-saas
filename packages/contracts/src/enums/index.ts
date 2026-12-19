@@ -50,6 +50,35 @@ export const academicYearStatusValues = [
 export type AcademicYearStatus = (typeof academicYearStatusValues)[number];
 export const academicYearStatusSchema = z.enum(academicYearStatusValues);
 
+export const enrollmentStatusValues = [
+  "active",
+  "promoted",
+  "completed",
+  "withdrawn",
+  "repeated",
+] as const;
+export type EnrollmentStatus = (typeof enrollmentStatusValues)[number];
+export const enrollmentStatusSchema = z.enum(enrollmentStatusValues);
+
+export const admissionStatusValues = [
+  "draft",
+  "submitted",
+  "under_review",
+  "approved",
+  "rejected",
+] as const;
+export type AdmissionStatus = (typeof admissionStatusValues)[number];
+export const admissionStatusSchema = z.enum(admissionStatusValues);
+
+export const promotionOutcomeValues = [
+  "promoted",
+  "repeated",
+  "skipped",
+  "error",
+] as const;
+export type PromotionOutcome = (typeof promotionOutcomeValues)[number];
+export const promotionOutcomeSchema = z.enum(promotionOutcomeValues);
+
 export const dbEnumValues = {
   school_status: schoolStatusValues,
   user_status: userStatusValues,
@@ -59,6 +88,9 @@ export const dbEnumValues = {
   gender: genderValues,
   person_status: personStatusValues,
   academic_year_status: academicYearStatusValues,
+  enrollment_status: enrollmentStatusValues,
+  admission_status: admissionStatusValues,
+  promotion_outcome: promotionOutcomeValues,
 } as const;
 
 export type DbEnumName = keyof typeof dbEnumValues;

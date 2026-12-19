@@ -60,6 +60,29 @@ enum academic_year_status {
   closed
 }
 
+enum enrollment_status {
+  active
+  promoted
+  completed
+  withdrawn
+  repeated
+}
+
+enum admission_status {
+  draft
+  submitted
+  under_review
+  approved
+  rejected
+}
+
+enum promotion_outcome {
+  promoted
+  repeated
+  skipped
+  error
+}
+
 // ---------------------------------------------------------------------------
 // Global auth & identity tables (05_Schema.md 3.1) - no school_id, no RLS.
 // Reachable only through the future AuthModule repositories.
