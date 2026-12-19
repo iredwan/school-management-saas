@@ -231,6 +231,7 @@
 
 ## P11 — Exams & results
 - [ ] **P11-01** Models + RLS: grading scales/bands, exams, exam_subjects, exam_marks (+trigger), exam_results, result_corrections. *Verify:* band-overlap exclusion; marks>max rejected by DB. *Note (2026-12-19):* also adds the deferred `school_settings.default_grading_scale_id` FK → `grading_scales(id)` (from P1-04) and the P1-05 deferred `REVOKE DELETE, TRUNCATE ON exam_results, exam_marks, result_corrections FROM sms_app`.
+| 2026-12-19 | — | (uncommitted-fix commit) | CI audit-gate fix: root `overrides` pins `cross-spawn@7.1.2` (critical Windows command/argument injection advisories, vulnerable 7.0.0-7.1.0; transitive via eslint + @prisma/dev->foreground-child); `npm audit --omit=dev --audit-level=high` -> 0 vulnerabilities; `npm audit signatures` exit 0; root chain green |
 - [ ] **P11-02** Exam CRUD + status machine; grading-scale management. *Verify:* illegal transitions rejected.
 - [ ] **P11-03** Marks entry (bulk/row, version, teacher assignment scope, absent/withheld). *Verify:* scope + validation tests.
 - [ ] **P11-04** Result calculation service (deterministic, rounding policy, snapshot) + preview + publish. *Verify:* golden-file calculation tests.
