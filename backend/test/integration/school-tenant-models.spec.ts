@@ -8,7 +8,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // P1-04 integration tests: real PostgreSQL behaviour of the tenant foundation
 // models (05_Schema.md §3.2) and app.next_number(). Requires DATABASE_URL
 // pointing at a database with all migrations applied (throwaway — run as the
-// owner role; RLS policies and sms_app grants land in P1-07 / P1-05).
+// owner role). Since P1-07 every tenant table has ENABLE + FORCE RLS, so even
+// the owner role works inside the tenant context (05_Schema.md §6): each
+// statement runs in a short transaction that sets app.current_school_id,
+// app.current_user_id and app.platform_mode first.
 
 const here = dirname(fileURLToPath(import.meta.url));
 const envPath = resolve(here, "../../../.env");
@@ -25,12 +28,75 @@ if (!connectionString) {
 
 const pool = new pg.Pool({ connectionString });
 
+interface TenantCtx {
+  schoolId: string;
+  userId: string;
+  platformMode: boolean;
+}
+
+let tenant: TenantCtx = { schoolId: "", userId: "", platformMode: false };
+
+function setCtx(next: Partial<TenantCtx>): void {
+  tenant = { ...tenant, ...next };
+}
+
+const SET_CTX = `SELECT set_config('app.current_school_id', $1, true),
+                        set_config('app.current_user_id', $2, true),
+                        set_config('app.platform_mode', $3, true)`;
+
+async function run(text: string, values?: unknown[]): Promise<pg.QueryResult> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(SET_CTX, [
+      tenant.schoolId,
+      tenant.userId,
+      tenant.platformMode ? "on" : "off",
+    ]);
+    const result = await client.query(text, values as unknown[]);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function q<T extends pg.QueryResultRow>(
   text: string,
   values?: unknown[],
 ): Promise<T[]> {
-  const result = await pool.query<T>(text, values as unknown[]);
-  return result.rows;
+  const result = await run(text, values);
+  return result.rows as T[];
+}
+
+// Runs fn with RLS switched off for one table inside a transaction that is
+// always rolled back — used only to prove behaviours RLS now makes
+// unreachable (the audit trigger, the FK delete action).
+async function withRlsDisabled<T>(
+  table: string,
+  fn: (client: pg.PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(SET_CTX, [
+      tenant.schoolId,
+      tenant.userId,
+      tenant.platformMode ? "on" : "off",
+    ]);
+    await client.query(`ALTER TABLE ${table} DISABLE ROW LEVEL SECURITY`);
+    const result = await fn(client);
+    await client.query("ROLLBACK");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function pgError(error: unknown): { code?: string; message: string } {
@@ -54,13 +120,18 @@ async function createUser(
     `INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id`,
     [`${label}-${runId}@example.com`, name],
   );
+  setCtx({ schoolId: "", userId: rows[0].id, platformMode: false });
   return rows[0].id;
 }
 
+// A school is inserted with the acting user's id as created_by (the schools
+// INSERT policy) and the new id observable through platform support mode, the
+// same way the sign-up transaction works with app.current_school_id preset.
 async function createSchool(
   createdById: string,
   overrides: { name?: string; slug?: string; locale?: string } = {},
 ): Promise<string> {
+  setCtx({ userId: createdById, platformMode: true });
   const rows = await q<{ id: string }>(
     `INSERT INTO schools (name, slug, created_by, locale)
      VALUES ($1, $2, $3, $4) RETURNING id`,
@@ -71,6 +142,7 @@ async function createSchool(
       overrides.locale ?? "bn",
     ],
   );
+  setCtx({ schoolId: rows[0].id, platformMode: false });
   return rows[0].id;
 }
 
@@ -95,6 +167,8 @@ afterAll(async () => {
 describe("schools", () => {
   it("creates with the documented defaults and a uuidv7 primary key", async () => {
     const creator = await createUser("schools-defaults");
+    // Platform support mode makes the inserted row visible to RETURNING.
+    setCtx({ platformMode: true });
     const rows = await q<{
       id: string;
       status: string;
@@ -162,11 +236,16 @@ describe("schools", () => {
     ).catch(pgError);
     expect(duplicate.code).toBe("23505");
 
+    // The schools INSERT policy requires created_by = the acting user; act as
+    // the unknown creator so the row reaches the foreign key and fails there.
+    const unknownCreator = randomUUID();
+    setCtx({ userId: unknownCreator });
     const missingCreator = await q(
       `INSERT INTO schools (name, slug, created_by) VALUES ('Orphan', $1, $2)`,
-      [nextSlug(), randomUUID()],
+      [nextSlug(), unknownCreator],
     ).catch(pgError);
     expect(missingCreator.code).toBe("23503");
+    setCtx({ userId: creator });
   });
 
   it("has the status/created_at index for platform listing", async () => {
@@ -213,11 +292,14 @@ describe("school_settings", () => {
     ).catch(pgError);
     expect(duplicate.code).toBe("23505");
 
+    const unknownSchool = randomUUID();
+    setCtx({ schoolId: unknownSchool });
     const orphan = await q(
       `INSERT INTO school_settings (school_id) VALUES ($1)`,
-      [randomUUID()],
+      [unknownSchool],
     ).catch(pgError);
     expect(orphan.code).toBe("23503");
+    setCtx({ schoolId });
   });
 
   it("constrains attendance_edit_window_hours to 0..720 (23514)", async () => {
@@ -287,7 +369,7 @@ describe("school_memberships", () => {
     expect(names).toContain("school_memberships_school_id_role_status_idx");
   });
 
-  it("sets invited_by to NULL when the inviting user is deleted; RESTRICTs school/user removal", async () => {
+  it("sets invited_by to NULL when the inviting user is deleted; RESTRICTs user removal; schools cannot be deleted", async () => {
     const creator = await createUser("memberships-fk-owner");
     const inviter = await createUser("memberships-fk-inviter");
     const member = await createUser("memberships-fk-member");
@@ -306,10 +388,17 @@ describe("school_memberships", () => {
     );
     expect(afterDelete[0].invited_by).toBeNull();
 
-    const schoolRestrict = await q(`DELETE FROM schools WHERE id = $1`, [
+    // schools have no RLS DELETE policy (archived/suspended, never deleted):
+    // the delete matches 0 rows and the school survives.
+    const schoolDelete = await run(`DELETE FROM schools WHERE id = $1`, [
       schoolId,
-    ]).catch(pgError);
-    expect(schoolRestrict.code).toBe("23001");
+    ]);
+    expect(schoolDelete.rowCount).toBe(0);
+    const schoolStillThere = await q<{ count: string }>(
+      `SELECT count(*)::text AS count FROM schools WHERE id = $1`,
+      [schoolId],
+    );
+    expect(schoolStillThere[0].count).toBe("1");
 
     const userRestrict = await q(`DELETE FROM users WHERE id = $1`, [
       member,
@@ -352,17 +441,20 @@ describe("user_invitations", () => {
     ).catch(pgError);
     expect(upperEmail.code).toBe("23514");
 
+    const unknownSchool = randomUUID();
+    setCtx({ schoolId: unknownSchool });
     const orphan = await q(
       `INSERT INTO user_invitations (school_id, email, role, token_hash, invited_by, expires_at)
        VALUES ($1, $2, 'teacher', $3, $4, now() + interval '72 hours')`,
       [
-        randomUUID(),
+        unknownSchool,
         `orphan-${runId}@example.com`,
         Buffer.from(`invite-${runId}-3`),
         creator,
       ],
     ).catch(pgError);
     expect(orphan.code).toBe("23503");
+    setCtx({ schoolId });
   });
 
   it("allows only one PENDING invitation per (school_id, email) (partial unique)", async () => {
@@ -468,11 +560,14 @@ describe("number_sequences and app.next_number()", () => {
       [secondSchool],
     );
 
+    const unknownSchool = randomUUID();
+    setCtx({ schoolId: unknownSchool });
     const orphan = await q(
       `INSERT INTO number_sequences (school_id, key) VALUES ($1, 'invoice')`,
-      [randomUUID()],
+      [unknownSchool],
     ).catch(pgError);
     expect(orphan.code).toBe("23503");
+    setCtx({ schoolId: secondSchool });
   });
 
   it("allocates sequential numbers per (school, key, scope), starting at 1", async () => {
@@ -485,6 +580,9 @@ describe("number_sequences and app.next_number()", () => {
       key: string,
       scope: string,
     ): Promise<number> => {
+      // next_number() is SECURITY INVOKER: RLS applies as the caller, so the
+      // tenant context must be the school being allocated for.
+      setCtx({ schoolId: school });
       const rows = await q<{ n: string }>(
         `SELECT app.next_number($1, $2, $3)::text AS n`,
         [school, key, scope],
@@ -499,6 +597,7 @@ describe("number_sequences and app.next_number()", () => {
     expect(await allocate(schoolId, "receipt", "2026")).toBe(1);
     expect(await allocate(otherSchoolId, "invoice", "2026")).toBe(1);
 
+    setCtx({ schoolId });
     const state = await q<{ next_value: string }>(
       `SELECT next_value FROM number_sequences
        WHERE school_id = $1 AND key = 'invoice' AND scope = '2026'`,
@@ -580,12 +679,27 @@ describe("auth_sessions.active_school_id FK (deferred from P1-03)", () => {
       ],
     );
 
-    await q(`DELETE FROM schools WHERE id = $1`, [schoolId]);
-    const afterDelete = await q<{ active_school_id: string | null }>(
-      `SELECT active_school_id FROM auth_sessions WHERE id = $1`,
-      [rows[0].id],
+    // The FK action stays ON DELETE SET NULL, but schools have no RLS DELETE
+    // policy (P1-07), so a plain delete removes 0 rows:
+    const blocked = await run(`DELETE FROM schools WHERE id = $1`, [schoolId]);
+    expect(blocked.rowCount).toBe(0);
+
+    // Proof of the FK action with RLS temporarily disabled (rolled back):
+    const nulled = await withRlsDisabled("schools", async (client) => {
+      await client.query(`DELETE FROM schools WHERE id = $1`, [schoolId]);
+      const after = await client.query<{ active_school_id: string | null }>(
+        `SELECT active_school_id FROM auth_sessions WHERE id = $1`,
+        [rows[0].id],
+      );
+      return after.rows[0]?.active_school_id;
+    });
+    expect(nulled).toBeNull();
+
+    const catalog = await q<{ confdeltype: string }>(
+      `SELECT confdeltype FROM pg_constraint
+       WHERE conname = 'auth_sessions_active_school_id_fkey'`,
     );
-    expect(afterDelete[0].active_school_id).toBeNull();
+    expect(catalog[0].confdeltype).toBe("n"); // ON DELETE SET NULL
   });
 });
 

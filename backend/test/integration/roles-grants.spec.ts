@@ -31,20 +31,58 @@ if (!appUrl) {
 const ownerPool = new pg.Pool({ connectionString: ownerUrl });
 const appPool = new pg.Pool({ connectionString: appUrl });
 
+// Since P1-07 all tenant tables have ENABLE + FORCE RLS: every statement runs
+// in a short transaction that sets the tenant context first (05_Schema §6).
+interface TenantCtx {
+  schoolId: string;
+  userId: string;
+  platformMode: boolean;
+}
+
+let ownerCtx: TenantCtx = { schoolId: "", userId: "", platformMode: false };
+let appCtx: TenantCtx = { schoolId: "", userId: "", platformMode: false };
+
+const SET_CTX = `SELECT set_config('app.current_school_id', $1, true),
+                        set_config('app.current_user_id', $2, true),
+                        set_config('app.platform_mode', $3, true)`;
+
+async function runAs<T extends pg.QueryResultRow>(
+  pool: pg.Pool,
+  ctx: TenantCtx,
+  text: string,
+  values?: unknown[],
+): Promise<T[]> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(SET_CTX, [
+      ctx.schoolId,
+      ctx.userId,
+      ctx.platformMode ? "on" : "off",
+    ]);
+    const result = await client.query<T>(text, values as unknown[]);
+    await client.query("COMMIT");
+    return result.rows;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function ownerQ<T extends pg.QueryResultRow>(
   text: string,
   values?: unknown[],
 ): Promise<T[]> {
-  const result = await ownerPool.query<T>(text, values as unknown[]);
-  return result.rows;
+  return runAs<T>(ownerPool, ownerCtx, text, values);
 }
 
 async function appQ<T extends pg.QueryResultRow>(
   text: string,
   values?: unknown[],
 ): Promise<T[]> {
-  const result = await appPool.query<T>(text, values as unknown[]);
-  return result.rows;
+  return runAs<T>(appPool, appCtx, text, values);
 }
 
 function pgError(error: unknown): { code?: string; message: string } {
@@ -141,10 +179,23 @@ describe("sms_app privileges", () => {
       `INSERT INTO users (email, name) VALUES ($1, 'Sequence Owner') RETURNING id`,
       [`p105-seq-${runId}@example.com`],
     );
+    ownerCtx = { schoolId: "", userId: creator[0].id, platformMode: true };
     const school = await ownerQ<{ id: string }>(
       `INSERT INTO schools (name, slug, created_by) VALUES ('Grant School', $1, $2) RETURNING id`,
       [`p105-grant-${runId}`, creator[0].id],
     );
+    ownerCtx = {
+      schoolId: school[0].id,
+      userId: creator[0].id,
+      platformMode: false,
+    };
+    // next_number() is SECURITY INVOKER: the runtime role calls it inside its
+    // own tenant context.
+    appCtx = {
+      schoolId: school[0].id,
+      userId: creator[0].id,
+      platformMode: false,
+    };
 
     const first = await appQ<{ n: string }>(
       `SELECT app.next_number($1, 'receipt', 'p105')::text AS n`,

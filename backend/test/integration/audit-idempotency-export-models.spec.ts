@@ -33,20 +33,98 @@ if (!appUrl) {
 const ownerPool = new pg.Pool({ connectionString: ownerUrl });
 const appPool = new pg.Pool({ connectionString: appUrl });
 
+// Since P1-07 all tenant tables have ENABLE + FORCE RLS: every statement runs
+// in a short transaction that sets the tenant context first (05_Schema §6).
+interface TenantCtx {
+  schoolId: string;
+  userId: string;
+  platformMode: boolean;
+}
+
+let ownerCtx: TenantCtx = { schoolId: "", userId: "", platformMode: false };
+let appCtx: TenantCtx = { schoolId: "", userId: "", platformMode: false };
+
+function setOwnerCtx(next: Partial<TenantCtx>): void {
+  ownerCtx = { ...ownerCtx, ...next };
+}
+
+const SET_CTX = `SELECT set_config('app.current_school_id', $1, true),
+                        set_config('app.current_user_id', $2, true),
+                        set_config('app.platform_mode', $3, true)`;
+
+async function runAs<T extends pg.QueryResultRow>(
+  pool: pg.Pool,
+  ctx: TenantCtx,
+  text: string,
+  values?: unknown[],
+): Promise<pg.QueryResult<T>> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(SET_CTX, [
+      ctx.schoolId,
+      ctx.userId,
+      ctx.platformMode ? "on" : "off",
+    ]);
+    const result = await client.query<T>(text, values as unknown[]);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function ownerQ<T extends pg.QueryResultRow>(
   text: string,
   values?: unknown[],
 ): Promise<T[]> {
-  const result = await ownerPool.query<T>(text, values as unknown[]);
+  const result = await runAs<T>(ownerPool, ownerCtx, text, values);
   return result.rows;
+}
+
+async function ownerRun(
+  text: string,
+  values?: unknown[],
+): Promise<pg.QueryResult> {
+  return runAs(ownerPool, ownerCtx, text, values);
 }
 
 async function appQ<T extends pg.QueryResultRow>(
   text: string,
   values?: unknown[],
 ): Promise<T[]> {
-  const result = await appPool.query<T>(text, values as unknown[]);
+  const result = await runAs<T>(appPool, appCtx, text, values);
   return result.rows;
+}
+
+// Runs fn with RLS switched off for one table inside a transaction that is
+// always rolled back — used only to prove the deny_mutation trigger, which
+// RLS now masks by matching zero rows.
+async function withRlsDisabled<T>(
+  table: string,
+  fn: (client: pg.PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await ownerPool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(SET_CTX, [
+      ownerCtx.schoolId,
+      ownerCtx.userId,
+      ownerCtx.platformMode ? "on" : "off",
+    ]);
+    await client.query(`ALTER TABLE ${table} DISABLE ROW LEVEL SECURITY`);
+    const result = await fn(client);
+    await client.query("ROLLBACK");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function pgError(error: unknown): { code?: string; message: string } {
@@ -62,15 +140,20 @@ async function createUser(label: string): Promise<string> {
     `INSERT INTO users (email, name) VALUES ($1, 'P106 Integration User') RETURNING id`,
     [`p106-${label}-${runId}@example.com`],
   );
+  setOwnerCtx({ schoolId: "", userId: rows[0].id, platformMode: false });
   return rows[0].id;
 }
 
+// Created the way sign-up does it: the acting user is created_by and platform
+// support mode makes the new row visible to RETURNING.
 async function createSchool(createdById: string): Promise<string> {
   slugCounter += 1;
+  setOwnerCtx({ userId: createdById, platformMode: true });
   const rows = await ownerQ<{ id: string }>(
     `INSERT INTO schools (name, slug, created_by) VALUES ('P106 School', $1, $2) RETURNING id`,
     [`p106-school-${runId}-${slugCounter}`, createdById],
   );
+  setOwnerCtx({ schoolId: rows[0].id, platformMode: false });
   return rows[0].id;
 }
 
@@ -215,6 +298,8 @@ describe("P1-06 catalog", () => {
 
 describe("audit_logs", () => {
   it("appends a platform-level event with the documented defaults", async () => {
+    // A school_id NULL row is only visible (to RETURNING) in platform mode.
+    setOwnerCtx({ platformMode: true });
     const rows = await ownerQ<{
       id: string;
       school_id: string | null;
@@ -238,6 +323,7 @@ describe("audit_logs", () => {
     expect(row.ip).toBeNull();
     expect(row.request_id).toBeNull();
     expect(Number.isNaN(new Date(row.created_at).getTime())).toBe(false);
+    setOwnerCtx({ platformMode: false });
   });
 
   it("appends a tenant event with actor, target, summary, ip and request id", async () => {
@@ -303,6 +389,9 @@ describe("audit_logs", () => {
 
   it("enforces the school and actor foreign keys with RESTRICT (23503/23001)", async () => {
     const actor = await createUser("audit-fk");
+    // Platform mode lets a row naming a not-yet-known school pass the INSERT
+    // policy so the foreign key is what rejects it.
+    setOwnerCtx({ platformMode: true });
     const unknownSchool = await ownerQ(
       `INSERT INTO audit_logs (school_id, action) VALUES ($1, 'auth.login')`,
       [randomUUID()],
@@ -320,33 +409,39 @@ describe("audit_logs", () => {
       `INSERT INTO audit_logs (school_id, actor_user_id, action) VALUES ($1, $2, 'auth.login')`,
       [schoolId, actor],
     );
-    const schoolDelete = await ownerQ(`DELETE FROM schools WHERE id = $1`, [
+    // No RLS DELETE policy on schools: the delete matches 0 rows; the audit
+    // row still references it.
+    const schoolDelete = await ownerRun(`DELETE FROM schools WHERE id = $1`, [
       schoolId,
-    ]).catch(pgError);
-    expect(schoolDelete.code).toBe("23001");
+    ]);
+    expect(schoolDelete.rowCount).toBe(0);
     const actorDelete = await ownerQ(`DELETE FROM users WHERE id = $1`, [
       actor,
     ]).catch(pgError);
     expect(actorDelete.code).toBe("23001");
   });
 
-  it("is append-only for the owner role: UPDATE and DELETE raise (P0001)", async () => {
+  it("is append-only for the owner role: RLS matches 0 rows and the trigger still raises (P0001)", async () => {
+    const creator = await createUser("audit-append-only");
+    const schoolId = await createSchool(creator);
     const rows = await ownerQ<{ id: string }>(
-      `INSERT INTO audit_logs (action, summary) VALUES ('school.update', '{"fields":["name"]}'::jsonb) RETURNING id`,
+      `INSERT INTO audit_logs (school_id, action, summary)
+       VALUES ($1, 'school.update', '{"fields":["name"]}'::jsonb) RETURNING id`,
+      [schoolId],
     );
     const id = rows[0].id;
 
-    const updateError = await ownerQ(
+    // No UPDATE/DELETE policy on audit_logs → both match 0 rows.
+    const updateResult = await ownerRun(
       `UPDATE audit_logs SET summary = '{}'::jsonb WHERE id = $1`,
       [id],
-    ).catch(pgError);
-    expect(updateError.code).toBe("P0001");
-    expect(updateError.message).toContain("append-only");
-
-    const deleteError = await ownerQ(`DELETE FROM audit_logs WHERE id = $1`, [
-      id,
-    ]).catch(pgError);
-    expect(deleteError.code).toBe("P0001");
+    );
+    expect(updateResult.rowCount).toBe(0);
+    const deleteResult = await ownerRun(
+      `DELETE FROM audit_logs WHERE id = $1`,
+      [id],
+    );
+    expect(deleteResult.rowCount).toBe(0);
 
     const stillThere = await ownerQ<{ summary: Record<string, unknown> }>(
       `SELECT summary FROM audit_logs WHERE id = $1`,
@@ -354,11 +449,33 @@ describe("audit_logs", () => {
     );
     expect(stillThere).toHaveLength(1);
     expect(stillThere[0].summary).toEqual({ fields: ["name"] });
+
+    // The deny_mutation trigger is the backstop when RLS does not mask the row
+    // (one statement per transaction, because a raised error aborts it).
+    const updateTrigger = await withRlsDisabled("audit_logs", (client) =>
+      client
+        .query(`UPDATE audit_logs SET summary = '{}'::jsonb WHERE id = $1`, [
+          id,
+        ])
+        .catch(pgError),
+    );
+    expect(updateTrigger.code).toBe("P0001");
+    expect(updateTrigger.message).toContain("append-only");
+
+    const deleteTrigger = await withRlsDisabled("audit_logs", (client) =>
+      client.query(`DELETE FROM audit_logs WHERE id = $1`, [id]).catch(pgError),
+    );
+    expect(deleteTrigger.code).toBe("P0001");
   });
 
   it("lets sms_app append and read but denies UPDATE/DELETE/TRUNCATE (42501)", async () => {
+    const creator = await createUser("audit-app");
+    const schoolId = await createSchool(creator);
+    appCtx = { schoolId, userId: creator, platformMode: false };
     const inserted = await appQ<{ id: string }>(
-      `INSERT INTO audit_logs (action, request_id) VALUES ('auth.login', 'req-app') RETURNING id`,
+      `INSERT INTO audit_logs (school_id, actor_user_id, action, request_id)
+       VALUES ($1, $2, 'auth.login', 'req-app') RETURNING id`,
+      [schoolId, creator],
     );
     const id = inserted[0].id;
 
@@ -484,10 +601,11 @@ describe("idempotency_keys", () => {
       user,
     ]).catch(pgError);
     expect(userDelete.code).toBe("23001");
-    const schoolDelete = await ownerQ(`DELETE FROM schools WHERE id = $1`, [
+    // schools have no RLS DELETE policy: 0 rows matched, the school survives.
+    const schoolDelete = await ownerRun(`DELETE FROM schools WHERE id = $1`, [
       schoolId,
-    ]).catch(pgError);
-    expect(schoolDelete.code).toBe("23001");
+    ]);
+    expect(schoolDelete.rowCount).toBe(0);
   });
 });
 

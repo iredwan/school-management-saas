@@ -51,7 +51,7 @@ npm run prisma:migrate:deploy -w backend   # uses MIGRATION_DATABASE_URL (sms_ow
 
 - Migrations live in `backend/prisma/migrations/` (`20261123000000` extensions + `app.*` functions, `20261123220957` auth/identity models, `20261219094500` users.status enum fix, plus one per later task). Custom SQL that Prisma cannot express (CHECKs, partial/exclusion indexes, triggers, functions) is appended inside the migration file itself — never edit an applied migration.
 - Create a new migration (dev only): `npm run prisma:migrate:dev -w backend -- --create-only --name <name>` — uses `SHADOW_DATABASE_URL` (`sms_shadow`, created by `init/00-roles.sh`) per WF-22 / ADR-012.
-- Runtime connections use `DATABASE_URL` (`sms_app`); DDL/migrations use `MIGRATION_DATABASE_URL` (`sms_owner`) — see `backend/prisma.config.ts` (ADR-012). Table privileges for `sms_app` and RLS policies arrive in **P1-05** / **P1-07**.
+- Runtime connections use `DATABASE_URL` (`sms_app`); DDL/migrations use `MIGRATION_DATABASE_URL` (`sms_owner`) — see `backend/prisma.config.ts` (ADR-012). Table privileges for `sms_app` arrived in **P1-05**; every tenant table has forced RLS since **P1-07** (a query without the `app.current_school_id` transaction context returns 0 rows).
 
 **Run the dev servers (two terminals):**
 
@@ -97,9 +97,8 @@ npm run test:integration -w backend
 
 These are not available yet — they land with their plan tasks:
 
-- RLS policies on tenant tables — **P1-07** (the `sms_app` grants are in place since **P1-05**; never-hard-delete REVOKEs on audit/finance/exam tables arrive with those tables — **P1-06**, **P10-01**, **P11-01**)
-- `audit_logs`, `idempotency_keys`, `report_exports` — **P1-06**
-- `PrismaService`, `forTenant()` and `tenantTransaction()` — **P1-08**
+- RLS policies on tenant tables created so far — **done in P1-07** (every later tenant table gets `SELECT app.apply_tenant_isolation('<table>')` in its own migration; the `sms_app` grants are from **P1-05**; never-hard-delete REVOKEs — **P1-06** audit, **P10-01** finance, **P11-01** exams)
+- `PrismaService`, `forTenant()` and `tenantTransaction()` — **P1-08** (until then, run SQL inside a transaction that sets `app.current_school_id` / `app.current_user_id` first — with FORCE RLS even the owner role only sees rows for the current school)
 - Seed script `db:seed` (two tenants + Super Admin) — **P1-10**
 - Super Admin bootstrap `admin:create` — **P3-14**
 - Authentication flows (password/OTP/Google) — **P2/P3**; all frontend features — **P4+**
