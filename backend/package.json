@@ -10,6 +10,9 @@
     "test": "vitest run",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "generate": "prisma generate",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
