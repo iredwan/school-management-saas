@@ -81,7 +81,7 @@ npm test
 npm run build
 ```
 
-**Integration tests (real PostgreSQL):** the suites in `backend/test/integration/` need a database with all migrations applied. Setup runs as its owner role (`DATABASE_URL`) and the P1-05 privilege probes connect as `sms_app` (`SMS_APP_DATABASE_URL`, same database). Point all three URLs at the `sms_test` database (same credentials as `.env`, database name `sms_test`):
+**Integration tests (real PostgreSQL):** the suites in `backend/test/integration/` need a database with all migrations applied. Setup runs as its owner role (`DATABASE_URL`); the `sms_app` probes (grants, RLS, `PrismaService`/`forTenant()`/`tenantTransaction()`) connect as the runtime role (`SMS_APP_DATABASE_URL`, same database). Point all three URLs at the `sms_test` database (same credentials as `.env`, database name `sms_test`):
 
 ```bash
 export MIGRATION_DATABASE_URL=<your MIGRATION_DATABASE_URL with /sms_test>
@@ -98,7 +98,7 @@ npm run test:integration -w backend
 These are not available yet — they land with their plan tasks:
 
 - RLS policies on tenant tables created so far — **done in P1-07** (every later tenant table gets `SELECT app.apply_tenant_isolation('<table>')` in its own migration; the `sms_app` grants are from **P1-05**; never-hard-delete REVOKEs — **P1-06** audit, **P10-01** finance, **P11-01** exams)
-- `PrismaService`, `forTenant()` and `tenantTransaction()` — **P1-08** (until then, run SQL inside a transaction that sets `app.current_school_id` / `app.current_user_id` first — with FORCE RLS even the owner role only sees rows for the current school)
+- Raw SQL anywhere outside `backend/src/database/tenant-raw.ts` — the ESLint restriction lands with **P1-08b** (use `PrismaService.forTenant(ctx)` for model operations and `PrismaService.tenantTransaction(ctx, fn)` for raw SQL / multi-statement units)
 - Seed script `db:seed` (two tenants + Super Admin) — **P1-10**
 - Super Admin bootstrap `admin:create` — **P3-14**
 - Authentication flows (password/OTP/Google) — **P2/P3**; all frontend features — **P4+**
