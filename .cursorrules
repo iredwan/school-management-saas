@@ -45,7 +45,7 @@ Stop and ask the Product Owner (write it under **Blockers**) when: a task is amb
 See `docs/06_Plan.md`. In short: tests + lint + typecheck green, tenant-isolation and permission tests for tenant data, a11y for UI, audit events for sensitive actions, docs and plan updated.
 
 ## 6. Useful commands
-`npm run lint` · `npm run typecheck` · `npm test` · `npm run build` · `npm run prisma:generate -w backend` · `npm run prisma:migrate:dev -w backend` · `npm run prisma:migrate:deploy -w backend` · `npm run test:integration -w backend` (needs a migrated throwaway DB: `DATABASE_URL` = its owner URL, e.g. `sms_owner` on `sms_test`).
+`npm run lint` · `npm run typecheck` · `npm test` · `npm run build` · `npm run prisma:generate -w backend` · `npm run prisma:migrate:dev -w backend` · `npm run prisma:migrate:deploy -w backend` · `npm run test:integration -w backend` (needs a migrated throwaway DB: `DATABASE_URL` = its owner URL, e.g. `sms_owner` on `sms_test`, and `SMS_APP_DATABASE_URL` = the same DB connected as `sms_app` for privilege probes).
 Scripts that land with their plan tasks: root `dev` (compose + both apps) and `test:e2e`, backend `db:seed` (dev/test only), `admin:create`, `openapi:export`.
 Local services: Postgres (compose), Mailpit UI `http://localhost:8025`. No S3 emulator in dev — `STORAGE_DRIVER=local` (ADR-013). Backend `:4000`, frontend `:3000`.
 

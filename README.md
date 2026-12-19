@@ -81,22 +81,23 @@ npm test
 npm run build
 ```
 
-**Integration tests (real PostgreSQL):** the suites in `backend/test/integration/` need a database with all migrations applied and are run as its owner role (runtime grants land in P1-05). Point both URLs at the `sms_test` database (same credentials as `.env`, database name `sms_test`):
+**Integration tests (real PostgreSQL):** the suites in `backend/test/integration/` need a database with all migrations applied. Setup runs as its owner role (`DATABASE_URL`) and the P1-05 privilege probes connect as `sms_app` (`SMS_APP_DATABASE_URL`, same database). Point all three URLs at the `sms_test` database (same credentials as `.env`, database name `sms_test`):
 
 ```bash
 export MIGRATION_DATABASE_URL=<your MIGRATION_DATABASE_URL with /sms_test>
 export DATABASE_URL=<the same sms_owner URL for /sms_test>
+export SMS_APP_DATABASE_URL=<your DATABASE_URL (sms_app) with /sms_test>
 npm run prisma:migrate:deploy -w backend
 npm run test:integration -w backend
 ```
 
-(PowerShell: `$env:MIGRATION_DATABASE_URL = "..."` / `$env:DATABASE_URL = "..."`.)
+(PowerShell: `$env:MIGRATION_DATABASE_URL = "..."` / `$env:DATABASE_URL = "..."` / `$env:SMS_APP_DATABASE_URL = "..."`.)
 
 ## Not implemented yet (do not fake it)
 
 These are not available yet — they land with their plan tasks:
 
-- `sms_app` grants/REVOKEs — **P1-05**; RLS policies on tenant tables — **P1-07**
+- RLS policies on tenant tables — **P1-07** (the `sms_app` grants are in place since **P1-05**; never-hard-delete REVOKEs on audit/finance/exam tables arrive with those tables — **P1-06**, **P10-01**, **P11-01**)
 - `audit_logs`, `idempotency_keys`, `report_exports` — **P1-06**
 - `PrismaService`, `forTenant()` and `tenantTransaction()` — **P1-08**
 - Seed script `db:seed` (two tenants + Super Admin) — **P1-10**
