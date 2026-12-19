@@ -61,7 +61,7 @@ enum academic_year_status {
 }
 
 // ---------------------------------------------------------------------------
-// Global auth & identity tables (05_Schema.md Â§3.1) â€” no school_id, no RLS.
+// Global auth & identity tables (05_Schema.md 3.1) - no school_id, no RLS.
 // Reachable only through the future AuthModule repositories.
 // ---------------------------------------------------------------------------
 
@@ -70,7 +70,7 @@ model User {
   email           String   @unique
   emailVerifiedAt DateTime? @db.Timestamptz(6) @map("email_verified_at")
   name            String
-  status          school_status @default(active)
+  status          user_status @default(active)
   platformRole    platform_role @default(none) @map("platform_role")
   locale          String   @default("bn")
   lastLoginAt     DateTime? @db.Timestamptz(6) @map("last_login_at")

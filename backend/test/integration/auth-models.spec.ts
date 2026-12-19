@@ -84,6 +84,23 @@ describe("users", () => {
     expect(row.id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("uses the user_status enum (active | disabled), not school_status", async () => {
+    const column = await q<{ udt_name: string }>(
+      `SELECT udt_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'status'`,
+    );
+    expect(column[0].udt_name).toBe("user_status");
+
+    const userId = await createUser(`enum-${runId}@example.com`, "Enum User");
+    await q(`UPDATE users SET status = 'disabled' WHERE id = $1`, [userId]);
+
+    const invalid = await q(
+      `INSERT INTO users (email, name, status) VALUES ($1, $2, 'pending')`,
+      [`enum2-${runId}@example.com`, "Enum User 2"],
+    ).catch(pgError);
+    expect(invalid.code).toBe("22P02");
+  });
+
   it("rejects non-lower-cased email via CHECK (23514)", async () => {
     const error = await q(`INSERT INTO users (email, name) VALUES ($1, $2)`, [
       `UPPER-${runId}@example.com`,
