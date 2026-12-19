@@ -43,6 +43,16 @@ npm ci
 npm run build
 ```
 
+**Apply database migrations (first run, and after pulling new ones):**
+
+```bash
+npm run prisma:migrate:deploy -w backend   # uses MIGRATION_DATABASE_URL (sms_owner) from the root .env
+```
+
+- Migrations live in `backend/prisma/migrations/` (`20261123000000` extensions + `app.*` functions, `20261123220957` auth/identity models, `20261219094500` users.status enum fix, plus one per later task). Custom SQL that Prisma cannot express (CHECKs, partial/exclusion indexes, triggers, functions) is appended inside the migration file itself — never edit an applied migration.
+- Create a new migration (dev only): `npm run prisma:migrate:dev -w backend -- --create-only --name <name>` — uses `SHADOW_DATABASE_URL` (`sms_shadow`, created by `init/00-roles.sh`) per WF-22 / ADR-012.
+- Runtime connections use `DATABASE_URL` (`sms_app`); DDL/migrations use `MIGRATION_DATABASE_URL` (`sms_owner`) — see `backend/prisma.config.ts` (ADR-012). Table privileges for `sms_app` and RLS policies arrive in **P1-05** / **P1-07**.
+
 **Run the dev servers (two terminals):**
 
 ```powershell
@@ -71,15 +81,27 @@ npm test
 npm run build
 ```
 
+**Integration tests (real PostgreSQL):** the suites in `backend/test/integration/` need a database with all migrations applied and are run as its owner role (runtime grants land in P1-05). Point both URLs at the `sms_test` database (same credentials as `.env`, database name `sms_test`):
+
+```bash
+export MIGRATION_DATABASE_URL=<your MIGRATION_DATABASE_URL with /sms_test>
+export DATABASE_URL=<the same sms_owner URL for /sms_test>
+npm run prisma:migrate:deploy -w backend
+npm run test:integration -w backend
+```
+
+(PowerShell: `$env:MIGRATION_DATABASE_URL = "..."` / `$env:DATABASE_URL = "..."`.)
+
 ## Not implemented yet (do not fake it)
 
-These commands will fail today — they land with their plan tasks:
+These are not available yet — they land with their plan tasks:
 
-- Database migrations (`prisma migrate`) — **P1-01** (schema/RLS/functions), **P1-03/P1-04** (models)
-- `sms_app` grants SQL — **P1-05**
+- `sms_app` grants/REVOKEs — **P1-05**; RLS policies on tenant tables — **P1-07**
+- `audit_logs`, `idempotency_keys`, `report_exports` — **P1-06**
+- `PrismaService`, `forTenant()` and `tenantTransaction()` — **P1-08**
 - Seed script `db:seed` (two tenants + Super Admin) — **P1-10**
 - Super Admin bootstrap `admin:create` — **P3-14**
-- Authentication flows (password/OTP/Google) — **P2/P3**; frontend features — **P4+**
+- Authentication flows (password/OTP/Google) — **P2/P3**; all frontend features — **P4+**
 
 ## Repository layout
 

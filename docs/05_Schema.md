@@ -1,7 +1,7 @@
 # 05 — Database Schema, Row-Level Security & Auth Flow
 
 > **Read order:** 5 of 6 · **Engine:** PostgreSQL 18 · **ORM/migrations:** Prisma 7.10.1 (see TRD §1.2 for the Prisma trap)
-> **Authority:** This file is the schema contract. `schema.prisma` and migrations MUST match it. Anything Prisma cannot express (RLS, partial/exclusion indexes, triggers, views, grants, CHECKs) lives in hand-written SQL inside migrations (`backend/prisma/sql/*.sql`, applied via `prisma migrate dev --create-only` then edited). Never edit an applied migration.
+> **Authority:** This file is the schema contract. `schema.prisma` and migrations MUST match it. Anything Prisma cannot express (RLS, partial/exclusion indexes, triggers, views, grants, CHECKs) lives as hand-written SQL appended inside the migration file itself (created with `prisma migrate dev --create-only`, then edited). Reusable SQL helpers, when a task introduces them (`P1-05`/`P1-07`), may live under `backend/prisma/sql/`. Never edit an applied migration.
 
 ---
 

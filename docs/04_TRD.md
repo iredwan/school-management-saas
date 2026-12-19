@@ -14,7 +14,7 @@
 | Node.js | **24.x LTS** (`>=24.19.0 <25`) | ✅ 24.19.0 seen 2026-08-03 | Pinned in `.nvmrc` + `engines`. Node 26 enters LTS 2026-10-28; moving to it requires ADR + full test pass (native deps: `sharp`, `argon2`) |
 | npm | the version bundled with Node 24 | 🔒 | npm workspaces. Always `npm ci` in CI, never `npm install` |
 | TypeScript | **6.0.x–6.x** (`^6.0.0`) | ✅ NestJS 12 tooling requires ≥ 6.0 | TypeScript 7 (native) is **forbidden** until NestJS CLI supports it |
-| PostgreSQL | **18.x** (≥ 18.6) | ✅ 18.6 (Oct 2026) | Uses native `uuidv7()`, `NULLS NOT DISTINCT`, `security_invoker` views, `btree_gist`, `pg_trgm`, `citext` |
+| PostgreSQL | **18.x** (≥ 18.6) | ✅ 18.6 (Oct 2026) | Uses native `uuidv7()`, `NULLS NOT DISTINCT`, `security_invoker` views, `btree_gist`, `pg_trgm` (no `citext`: emails are lower-cased `text` — `05_Schema.md` §0) |
 | Docker images (dev only) | `postgres:18`, `axllent/mailpit` | 🔒 pin tag + digest at `P0-06` | Not for production. **No object storage in MVP — files on the host's private disk, `STORAGE_DRIVER=local` (ADR-013)** |
 
 ### 1.2 Backend (`backend/`)
