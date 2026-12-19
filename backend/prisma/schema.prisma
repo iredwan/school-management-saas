@@ -83,6 +83,13 @@ enum promotion_outcome {
   error
 }
 
+enum export_status {
+  processing
+  ready
+  failed
+  expired
+}
+
 // ---------------------------------------------------------------------------
 // Global auth & identity tables (05_Schema.md 3.1) - no school_id, no RLS.
 // Reachable only through the future AuthModule repositories.
@@ -111,6 +118,9 @@ model User {
   schoolMemberships       SchoolMembership[]  @relation("MembershipUser")
   invitedMemberships      SchoolMembership[]  @relation("MembershipInvitedBy")
   sentInvitations         UserInvitation[]    @relation("InvitationInvitedBy")
+  auditLogs               AuditLog[]          @relation("AuditLogActor")
+  idempotencyKeys         IdempotencyKey[]
+  reportExports           ReportExport[]
 
   @@map("users")
 }
@@ -261,6 +271,9 @@ model School {
   invitations     UserInvitation[]
   numberSequences NumberSequence[]
   authSessions    AuthSession[]
+  auditLogs       AuditLog[]
+  idempotencyKeys IdempotencyKey[]
+  reportExports   ReportExport[]
 
   @@index([status, createdAt(sort: Desc)])
   @@map("schools")
@@ -333,4 +346,83 @@ model NumberSequence {
 
   @@id([schoolId, key, scope])
   @@map("number_sequences")
+}
+
+// ---------------------------------------------------------------------------
+// Governance & operations (05_Schema.md 3.10) - created by P1-06.
+// RLS policies for the tenant tables here land in P1-07.
+// ---------------------------------------------------------------------------
+
+// Append-only audit trail. No updated_at; UPDATE/DELETE blocked by the
+// app.deny_mutation() trigger and REVOKEd from sms_app (05_Schema.md 1, 3.10).
+// school_id is NULL for platform-level events (actor_user_id nullable too).
+model AuditLog {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String?  @db.Uuid @map("school_id")
+  school      School?  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  actorUserId String?  @db.Uuid @map("actor_user_id")
+  actor       User?    @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  actorRole   String?  @map("actor_role")
+  action      String
+  targetType  String?  @map("target_type")
+  targetId    String?  @db.Uuid @map("target_id")
+  summary     Json     @default("{}") @db.JsonB
+  ip          String?  @db.Inet
+  requestId   String?  @map("request_id")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+
+  @@index([schoolId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([schoolId, action, createdAt(sort: Desc)])
+  @@index([schoolId, actorUserId, createdAt(sort: Desc)])
+  @@index([schoolId, targetType, targetId])
+  @@map("audit_logs")
+}
+
+// Request idempotency records (05_Schema.md 3.10); 24 h expiry, purged by
+// app.purge_expired() (P2-13).
+model IdempotencyKey {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String   @db.Uuid @map("school_id")
+  school       School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId       String   @db.Uuid @map("user_id")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  endpoint     String
+  key          String
+  requestHash  Bytes    @map("request_hash")
+  statusCode   Int?     @map("status_code")
+  responseBody Json?    @db.JsonB @map("response_body")
+  lockedAt     DateTime? @db.Timestamptz(6) @map("locked_at")
+  expiresAt    DateTime @db.Timestamptz(6) @map("expires_at")
+  createdAt    DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt    DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([schoolId, userId, endpoint, key])
+  @@unique([schoolId, id])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+// Report export jobs (05_Schema.md 3.10). file_id FK to file_assets is added by
+// P6-01 (table does not exist yet).
+model ReportExport {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String        @db.Uuid @map("school_id")
+  school      School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  requestedBy String        @db.Uuid @map("requested_by")
+  requester   User          @relation(fields: [requestedBy], references: [id], onDelete: Restrict)
+  reportType  String        @map("report_type")
+  filters     Json          @db.JsonB
+  format      String        @default("csv")
+  status      export_status @default(processing)
+  rowCount    Int?          @map("row_count")
+  // FK to file_assets(id) (composite with school_id) is added by P6-01.
+  fileId      String?       @db.Uuid @map("file_id")
+  completedAt DateTime?     @db.Timestamptz(6) @map("completed_at")
+  expiresAt   DateTime?     @db.Timestamptz(6) @map("expires_at")
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime      @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("report_exports")
 }

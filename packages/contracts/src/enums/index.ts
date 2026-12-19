@@ -79,6 +79,15 @@ export const promotionOutcomeValues = [
 export type PromotionOutcome = (typeof promotionOutcomeValues)[number];
 export const promotionOutcomeSchema = z.enum(promotionOutcomeValues);
 
+export const exportStatusValues = [
+  "processing",
+  "ready",
+  "failed",
+  "expired",
+] as const;
+export type ExportStatus = (typeof exportStatusValues)[number];
+export const exportStatusSchema = z.enum(exportStatusValues);
+
 export const dbEnumValues = {
   school_status: schoolStatusValues,
   user_status: userStatusValues,
@@ -91,6 +100,7 @@ export const dbEnumValues = {
   enrollment_status: enrollmentStatusValues,
   admission_status: admissionStatusValues,
   promotion_outcome: promotionOutcomeValues,
+  export_status: exportStatusValues,
 } as const;
 
 export type DbEnumName = keyof typeof dbEnumValues;
