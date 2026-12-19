@@ -84,6 +84,10 @@ model User {
   emailVerificationOtps   EmailVerificationOtp[]
   passwordResetTokens     PasswordResetToken[]
   recoveryCodes           UserRecoveryCode[]
+  createdSchools          School[]            @relation("SchoolCreatedBy")
+  schoolMemberships       SchoolMembership[]  @relation("MembershipUser")
+  invitedMemberships      SchoolMembership[]  @relation("MembershipInvitedBy")
+  sentInvitations         UserInvitation[]    @relation("InvitationInvitedBy")
 
   @@map("users")
 }
@@ -120,6 +124,7 @@ model AuthSession {
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash         Bytes    @unique @map("token_hash")
   activeSchoolId    String?  @db.Uuid @map("active_school_id")
+  activeSchool      School?  @relation(fields: [activeSchoolId], references: [id], onDelete: SetNull)
   lastSeenAt        DateTime @db.Timestamptz(6) @map("last_seen_at")
   idleExpiresAt     DateTime @db.Timestamptz(6) @map("idle_expires_at")
   absoluteExpiresAt DateTime @db.Timestamptz(6) @map("absolute_expires_at")
@@ -204,4 +209,105 @@ model UserRecoveryCode {
 
   @@unique([userId, codeHash])
   @@map("user_recovery_codes")
+}
+
+// ---------------------------------------------------------------------------
+// Tenants, memberships, settings, invitations, number sequences
+// (05_Schema.md 3.2) - RLS policies land in P1-07. Schools are never
+// hard-deleted in the MVP (archive status instead), so child FKs RESTRICT.
+// ---------------------------------------------------------------------------
+
+model School {
+  id              String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name            String
+  slug            String        @unique
+  status          school_status @default(pending)
+  timezone        String        @default("Asia/Dhaka")
+  locale          String        @default("bn")
+  currency        String        @default("BDT") @db.Char(3)
+  createdById     String        @db.Uuid @map("created_by")
+  createdBy       User          @relation("SchoolCreatedBy", fields: [createdById], references: [id])
+  suspendedAt     DateTime?     @db.Timestamptz(6) @map("suspended_at")
+  suspendedReason String?       @map("suspended_reason")
+  version         Int           @default(1)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt       DateTime      @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  setting         SchoolSetting?
+  memberships     SchoolMembership[]
+  invitations     UserInvitation[]
+  numberSequences NumberSequence[]
+  authSessions    AuthSession[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("schools")
+}
+
+model SchoolSetting {
+  schoolId                           String   @id @db.Uuid @map("school_id")
+  school                             School   @relation(fields: [schoolId], references: [id])
+  attendanceEditWindowHours          Int      @default(24) @map("attendance_edit_window_hours")
+  allowPaymentSelfVerify             Boolean  @default(false) @map("allow_payment_self_verify")
+  studentCodeFormat                  String   @default("YYYY-NNNN") @map("student_code_format")
+  cancelledSessionsCountInPercentage Boolean  @default(false) @map("cancelled_sessions_count_in_percentage")
+  storageQuotaBytes                  BigInt   @default(5368709120) @map("storage_quota_bytes")
+  // FK to grading_scales(id) is added by P11-01 (table does not exist yet).
+  defaultGradingScaleId              String?  @db.Uuid @map("default_grading_scale_id")
+  version                            Int      @default(1)
+  createdAt                          DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                          DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@map("school_settings")
+}
+
+model SchoolMembership {
+  id          String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String            @db.Uuid @map("school_id")
+  school      School            @relation(fields: [schoolId], references: [id])
+  userId      String            @db.Uuid @map("user_id")
+  user        User              @relation("MembershipUser", fields: [userId], references: [id])
+  role        role_key
+  status      membership_status @default(active)
+  invitedById String?           @db.Uuid @map("invited_by")
+  invitedBy   User?             @relation("MembershipInvitedBy", fields: [invitedById], references: [id])
+  createdAt   DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime          @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([schoolId, userId])
+  @@unique([schoolId, id])
+  @@index([userId, status])
+  @@index([schoolId, role, status])
+  @@map("school_memberships")
+}
+
+model UserInvitation {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String    @db.Uuid @map("school_id")
+  school      School    @relation(fields: [schoolId], references: [id])
+  email       String
+  role        role_key
+  tokenHash   Bytes     @unique @map("token_hash")
+  invitedById String    @db.Uuid @map("invited_by")
+  invitedBy   User      @relation("InvitationInvitedBy", fields: [invitedById], references: [id])
+  expiresAt   DateTime  @db.Timestamptz(6) @map("expires_at")
+  acceptedAt  DateTime? @db.Timestamptz(6) @map("accepted_at")
+  revokedAt   DateTime? @db.Timestamptz(6) @map("revoked_at")
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime  @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([schoolId, id])
+  @@map("user_invitations")
+}
+
+model NumberSequence {
+  schoolId  String   @db.Uuid @map("school_id")
+  school    School   @relation(fields: [schoolId], references: [id])
+  key       String
+  scope     String   @default("")
+  nextValue BigInt   @default(1) @map("next_value")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@id([schoolId, key, scope])
+  @@map("number_sequences")
 }
