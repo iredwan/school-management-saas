@@ -61,6 +61,14 @@ npm run prisma:migrate:deploy -w backend   # uses MIGRATION_DATABASE_URL (sms_ow
 npm run db:seed -w backend     # builds, then runs dist/database/seed/main.js as sms_app
 ```
 
+**Bootstrap the Platform Super Admin (P3-14, D-4):** the only way to create a Super Admin — no HTTP route accepts a platform role (register rejects unknown keys):
+
+```bash
+ADMIN_PASSWORD='<strong-password>' npm run admin:create -w backend -- --email admin@example.com --name "Platform Admin"
+```
+
+Prints the TOTP `otpauth://` URI and 10 single-use recovery codes **once** — add the secret to an authenticator app and store the codes safely. The first valid TOTP code at login confirms the enrolment; a recovery code can be used instead of a TOTP code. The password is read from `ADMIN_PASSWORD` (never from argv). The command refuses an already-registered email and writes a `platform.admin_create` audit row.
+
 Creates (idempotently — a second run prints "already seeded" and changes nothing) one Super Admin (`super.admin@seed.example.test`), two active schools (`seed-school-a`, `seed-school-b`) with their settings, and an admin/teacher/accountant membership per school. The remaining `05_Schema.md` §9 fixtures land with their tables: password credentials (P3-03), academic year/classes/sections (P7), students (P8), invoices/payments (P10), grading scale (P11).
 
 **Run the dev servers (two terminals):**
@@ -115,7 +123,6 @@ These are not available yet — they land with their plan tasks:
 
 - RLS policies on tenant tables created so far — **done in P1-07** (every later tenant table gets `SELECT app.apply_tenant_isolation('<table>')` in its own migration; the `sms_app` grants are from **P1-05**; never-hard-delete REVOKEs — **P1-06** audit, **P10-01** finance, **P11-01** exams)
 - Raw SQL anywhere outside `backend/src/database/tenant-raw.ts` — **enforced since P1-08b** (ESLint `no-restricted-syntax` in `eslint.config.mjs` + AST guard test `backend/src/database/raw-sql.guard.spec.ts`; `*Unsafe` variants are banned outright — use `PrismaService.forTenant(ctx)` for model operations and `PrismaService.tenantTransaction(ctx, fn)` for raw SQL / multi-statement units)
-- Super Admin bootstrap `admin:create` — **P3-14**
 - Authentication flows (password/OTP/Google) — **P2/P3**; all frontend features — **P4+**
 
 ## Repository layout

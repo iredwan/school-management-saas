@@ -29,11 +29,12 @@ import {
 import { MailService } from "../mail/mail.service.js";
 import type { MailLocale } from "../mail/mail.templates.js";
 import type { Role } from "@sms/contracts";
-import { Prisma } from "../../generated/prisma/client.js";
+import { Prisma, type User } from "../../generated/prisma/client.js";
 import { AuthRepository } from "./auth.repository.js";
 import { OtpService } from "./otp/otp.service.js";
 import { PasswordService } from "./password/password.service.js";
 import { SessionService } from "./session/session.service.js";
+import { TotpService } from "./totp/totp.service.js";
 
 export interface ClientMeta {
   readonly ip: string | null;
@@ -86,6 +87,7 @@ export class AuthService {
     @Inject(MailService) private readonly mail: MailService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(GOOGLE_OIDC) private readonly google: GoogleOidcClient,
+    @Inject(TotpService) private readonly totp: TotpService,
   ) {}
 
   protected async recordAudit(input: {
@@ -386,6 +388,8 @@ export class AuthService {
         "Verify your email address to continue.",
       );
     }
+
+    await this.verifySecondFactor(user, input);
 
     // Transparent upgrade when Argon2 parameters changed (P3-03).
     if (this.passwords.needsRehash(credential.passwordHash)) {
@@ -753,6 +757,62 @@ export class AuthService {
       sid: created.token,
       maxAgeMs: created.maxAgeMs,
     };
+  }
+
+  /**
+   * Super Admin second factor (P3-14, D-4): a TOTP code (first valid code
+   * confirms a fresh enrolment) or a single-use recovery code is required.
+   */
+  private async verifySecondFactor(
+    user: User,
+    input: LoginInput,
+  ): Promise<void> {
+    if (user.platformRole !== "super_admin") return;
+    const credential = await this.repo.findTotpCredential(user.id);
+    if (credential === null) {
+      await this.recordAudit({
+        action: "auth.login_failed",
+        actorUserId: user.id,
+        actorRole: "super_admin",
+        summary: { reason: "totp_not_enrolled" },
+      });
+      throw new AppError(
+        "FORBIDDEN",
+        "TOTP enrolment required for this account.",
+      );
+    }
+    const fail = async (): Promise<never> => {
+      await this.recordAudit({
+        action: "auth.login_failed",
+        actorUserId: user.id,
+        actorRole: "super_admin",
+        summary: { reason: "totp" },
+      });
+      throw new AppError(
+        "UNAUTHENTICATED",
+        "Invalid or expired verification code.",
+      );
+    };
+    if (typeof input.totpCode === "string") {
+      const secretValue = this.totp.decryptSecretValue(
+        Buffer.from(credential.secretEnc),
+      );
+      const ok = await this.totp.verifyCode(secretValue, input.totpCode);
+      if (!ok) return fail();
+      if (credential.confirmedAt === null) {
+        await this.repo.confirmTotpCredential(user.id, new Date());
+      }
+      return;
+    }
+    if (typeof input.recoveryCode === "string") {
+      const hash = this.totp.hashRecoveryCode(input.recoveryCode);
+      const row = await this.repo.findRecoveryCode(user.id, hash);
+      if (row === null || row.usedAt !== null) return fail();
+      const consumed = await this.repo.consumeRecoveryCode(row.id, new Date());
+      if (consumed !== 1) return fail();
+      return;
+    }
+    throw new AppError("UNAUTHENTICATED", "A verification code is required.");
   }
 
   /** `GET /auth/sessions` (P3-12): active sessions of the current user. */

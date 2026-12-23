@@ -51,8 +51,8 @@ See `docs/06_Plan.md`. In short: tests + lint + typecheck green, tenant-isolatio
 
 ## 6. Useful commands
 
-`npm run lint` · `npm run typecheck` · `npm test` · `npm run build` · `npm run prisma:generate -w backend` · `npm run prisma:migrate:dev -w backend` · `npm run prisma:migrate:deploy -w backend` · `npm run schema:drift -w backend` (schema-drift gate; creates+drops throwaway DBs) · `npm run db:seed -w backend` (dev/test only; refuses `NODE_ENV=production`) · `npm run openapi:export -w backend` (writes `docs/openapi.json`) · `npm run test:integration -w backend` (needs a migrated throwaway DB: `DATABASE_URL` = its owner URL, e.g. `sms_owner` on `sms_test`, and `SMS_APP_DATABASE_URL` = the same DB connected as `sms_app` for privilege probes).
-Scripts that land with their plan tasks: root `dev` (compose + both apps) and `test:e2e`, backend `admin:create`.
+`npm run lint` · `npm run typecheck` · `npm test` · `npm run build` · `npm run prisma:generate -w backend` · `npm run prisma:migrate:dev -w backend` · `npm run prisma:migrate:deploy -w backend` · `npm run schema:drift -w backend` (schema-drift gate; creates+drops throwaway DBs) · `npm run db:seed -w backend` (dev/test only; refuses `NODE_ENV=production`) · `npm run openapi:export -w backend` (writes `docs/openapi.json`) · `npm run admin:create -w backend -- --email … --name …` (Super Admin bootstrap, password via `ADMIN_PASSWORD`) · `npm run test:integration -w backend` (needs a migrated throwaway DB: `DATABASE_URL` = its owner URL, e.g. `sms_owner` on `sms_test`, and `SMS_APP_DATABASE_URL` = the same DB connected as `sms_app` for privilege probes).
+Scripts that land with their plan tasks: root `dev` (compose + both apps) and `test:e2e`.
 Local services: Postgres (compose), Mailpit UI `http://localhost:8025`. No S3 emulator in dev — `STORAGE_DRIVER=local` (ADR-013). Backend `:4000`, frontend `:3000`.
 
 ## 7. Reporting style

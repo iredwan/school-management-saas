@@ -280,4 +280,68 @@ export class AuthRepository {
   }) {
     return this.db.oauthAccount.create({ data });
   }
+
+  // --- user_totp_credentials / user_recovery_codes ------------------------
+
+  findTotpCredential(userId: string) {
+    return this.db.userTotpCredential.findUnique({ where: { userId } });
+  }
+
+  upsertTotpCredential(
+    userId: string,
+    secretEnc: Buffer,
+    confirmedAt: Date | null,
+  ) {
+    return this.db.userTotpCredential.upsert({
+      where: { userId },
+      create: {
+        userId,
+        secretEnc: new Uint8Array(secretEnc),
+        confirmedAt,
+      },
+      update: {
+        secretEnc: new Uint8Array(secretEnc),
+        confirmedAt,
+      },
+    });
+  }
+
+  confirmTotpCredential(userId: string, at: Date) {
+    return this.db.userTotpCredential.update({
+      where: { userId },
+      data: { confirmedAt: at },
+    });
+  }
+
+  async createRecoveryCodes(
+    userId: string,
+    codeHashes: readonly Buffer[],
+  ): Promise<number> {
+    const result = await this.db.userRecoveryCode.createMany({
+      data: codeHashes.map((hash) => ({
+        userId,
+        codeHash: new Uint8Array(hash),
+      })),
+    });
+    return result.count;
+  }
+
+  findRecoveryCode(userId: string, codeHash: Buffer) {
+    return this.db.userRecoveryCode.findUnique({
+      where: {
+        userId_codeHash: {
+          userId,
+          codeHash: new Uint8Array(codeHash),
+        },
+      },
+    });
+  }
+
+  async consumeRecoveryCode(id: string, at: Date): Promise<number> {
+    const result = await this.db.userRecoveryCode.updateMany({
+      where: { id, usedAt: null },
+      data: { usedAt: at },
+    });
+    return result.count;
+  }
 }

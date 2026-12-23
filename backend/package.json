@@ -16,7 +16,8 @@
     "schema:drift": "node scripts/schema-drift.mjs",
     "db:seed": "npm run build && node dist/database/seed/main.js",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "openapi:export": "npm run build && node dist/openapi/export-openapi.js"
+    "openapi:export": "npm run build && node dist/openapi/export-openapi.js",
+    "admin:create": "npm run build && node dist/cli/admin-create.js"
   },
   "dependencies": {
     "@nestjs/common": "12.5.1",

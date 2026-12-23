@@ -11,6 +11,7 @@ import {
 import { OtpService } from "./otp/otp.service.js";
 import { PasswordService } from "./password/password.service.js";
 import { SessionService } from "./session/session.service.js";
+import { TotpService } from "./totp/totp.service.js";
 
 /**
  * AuthModule (P3): auth controllers, services and the global-table
@@ -24,6 +25,7 @@ import { SessionService } from "./session/session.service.js";
     PasswordService,
     OtpService,
     SessionService,
+    TotpService,
     AuthService,
     { provide: GOOGLE_OIDC, useClass: HttpGoogleOidcClient },
   ],
@@ -32,6 +34,7 @@ import { SessionService } from "./session/session.service.js";
     PasswordService,
     OtpService,
     SessionService,
+    TotpService,
     AuthService,
   ],
 })
