@@ -1,6 +1,7 @@
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
+import { configureApp } from "./bootstrap/configure-app.js";
 import { requestIdMiddleware } from "./common/http/request-id.js";
 import {
   EnvValidationError,
@@ -28,10 +29,15 @@ async function bootstrap(): Promise<void> {
     throw error;
   }
 
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
-  // Request-id middleware runs before pino-http so logs carry the same id as
-  // the X-Request-Id response header.
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    // configureApp installs the explicit 1 MB JSON/urlencoded parsers.
+    bodyParser: false,
+  });
+  // Request-id middleware runs first so every response (including early
+  // parser/security rejections) carries X-Request-Id and logs correlate.
   app.use(requestIdMiddleware);
+  configureApp(app, config);
   app.useLogger(app.get(Logger));
   // Lets the process signals close the app, so PrismaService.onModuleDestroy
   // disconnects the pool.
