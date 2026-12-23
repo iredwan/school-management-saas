@@ -118,8 +118,10 @@ describe("P2-03: configureApp security middleware", () => {
       body: JSON.stringify({ ok: true }),
     });
     expect(res.status).toBe(201);
-    const body = (await res.json()) as { cookies: Record<string, string> };
-    expect(body.cookies).toEqual({ sms_sid: "abc123", theme: "dark" });
+    const body = (await res.json()) as {
+      data: { cookies: Record<string, string> };
+    };
+    expect(body.data.cookies).toEqual({ sms_sid: "abc123", theme: "dark" });
   });
 
   it(`enforces the ${BODY_LIMIT} JSON body limit with 413`, async () => {

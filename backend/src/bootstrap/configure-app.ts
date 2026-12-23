@@ -1,7 +1,11 @@
 import type { INestApplication } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import cookieParser from "cookie-parser";
 import { json, urlencoded } from "express";
 import helmet from "helmet";
+import { AllExceptionsFilter } from "../common/errors/all-exceptions.filter.js";
+import { ResponseEnvelopeInterceptor } from "../common/http/response-envelope.interceptor.js";
+import { createValidationPipe } from "../common/validation/validation.js";
 import type { AppConfig } from "../config/env.schema.js";
 
 /** JSON/urlencoded body limit (TRD §3.3 #2: 1 MB). */
@@ -50,4 +54,12 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
   // Business Spec §8: every business route lives under /api/v1; health
   // probes stay at the root.
   app.setGlobalPrefix("api/v1", { exclude: ["health/live", "health/ready"] });
+
+  // P2-04: validation (422 VALIDATION_ERROR), standard response envelope and
+  // the global exception filter that renders the error envelope.
+  app.useGlobalPipes(createValidationPipe());
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalInterceptors(
+    new ResponseEnvelopeInterceptor(app.get(Reflector)),
+  );
 }
