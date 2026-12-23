@@ -46,6 +46,7 @@ index, RLS policy, function, view) its migration **must** add the object's key t
 | `REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM sms_app` | migration `20261219124003_audit_idempotency_and_report_exports` (P1-06) | deferred P1-05 revoke; `audit_logs` is append-only |
 | `app.apply_tenant_isolation(regclass)` EXECUTE revoked from PUBLIC and `sms_app` | migration `20261219142913_rls_policies` (P1-07) | migration-only DDL helper; the runtime role can never call it |
 | `app.next_number(uuid, text, text)` EXECUTE revoked from PUBLIC, granted to `sms_app` | migration `20261219094846_schools_and_tenant_models` (P1-04) | invoker-rights so RLS applies |
+| `app.purge_expired()` EXECUTE revoked from PUBLIC, granted to `sms_app` | migrations `20261223120000_purge_expired` + `20261223120100_purge_expired_platform_gate` (P2-13) | invoker-rights; deletes only expired rows (7-day grace on auth tables; expired idempotency keys via the `purge_expired` DELETE policy after toggling `platform_mode` transaction-locally for SELECT visibility) |
 | Deferred revokes | `payments` / `payment_allocations` / `student_invoices` → **P10-01**; `exam_results` / `exam_marks` / `result_corrections` → **P11-01** | tables do not exist yet (P1-05 Decisions log) |
 
 Grants are not enumerated in the machine allow-list (they are not catalog objects); the privilege boundary is
@@ -56,15 +57,15 @@ asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
 | Group | Count | Introduced by | Purpose |
 |---|---|---|---|
 | Extensions `btree_gist`, `pg_trgm` | 2 | `20261123000000_init_extensions_and_functions` (P1-01) | exclusion constraints, fuzzy search indexes (future tables) |
-| Schema `app` + 7 functions | 8 | P1-01 (`current_school_id`, `current_user_id`, `platform_mode`, `set_updated_at`, `deny_mutation`), P1-04 (`next_number`), P1-07 (`apply_tenant_isolation`) | RLS context readers, timestamp trigger, audit immutability, per-school sequences, RLS helper |
+| Schema `app` + 8 functions | 9 | P1-01 (`current_school_id`, `current_user_id`, `platform_mode`, `set_updated_at`, `deny_mutation`), P1-04 (`next_number`), P1-07 (`apply_tenant_isolation`), P2-13 (`purge_expired`) | RLS context readers, timestamp trigger, audit immutability, per-school sequences, RLS helper, expired-row housekeeping |
 | `CHECK` constraints | 11 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape |
 | Partial indexes | 4 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions |
 | Triggers | 17 | P1-03/P1-04/P1-06 (`*_set_updated_at`, 16 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
-| RLS flags + policies | 8 tables / 18 policies | P1-07 | `tenant_isolation` + `platform_read` for the 5 standard tenant tables; special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
+| RLS flags + policies | 8 tables / 19 policies | P1-07, P2-13 | `tenant_isolation` + `platform_read` for the 5 standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
 
 Deferred custom objects (add them here when their migration lands): `EXCLUDE` constraints and trigram GIN
 indexes (P7/P8/P11), `invoice_balances` view + `payment_unallocated` (P10-01), `app.find_invitation()`
-(P5-04), `app.purge_expired()` (P2-13), `exam_marks_max_check` trigger (P11-01).
+(P5-04), , `exam_marks_max_check` trigger (P11-01).
 
 ## 4. Allow-list (parsed by `backend/scripts/schema-drift.mjs`)
 
@@ -86,6 +87,7 @@ function:app.set_updated_at()
 function:app.deny_mutation()
 function:app.next_number(uuid,text,text)
 function:app.apply_tenant_isolation(regclass)
+function:app.purge_expired()
 
 # partial indexes (P1-03, P1-04)
 index:public.users_platform_role_idx
@@ -148,6 +150,7 @@ policy:public.number_sequences.tenant_isolation
 policy:public.number_sequences.platform_read
 policy:public.idempotency_keys.tenant_isolation
 policy:public.idempotency_keys.platform_read
+policy:public.idempotency_keys.purge_expired
 policy:public.report_exports.tenant_isolation
 policy:public.report_exports.platform_read
 # RLS policies — special §2.3 sets (P1-07)

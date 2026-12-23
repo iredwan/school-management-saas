@@ -33,6 +33,30 @@ export async function pingDatabase(
   await db.$queryRaw`SELECT 1`;
 }
 
+export interface PurgeResult {
+  readonly ran: boolean;
+  readonly deleted: number;
+}
+
+/**
+ * Runs the `app.purge_expired()` housekeeping function under a
+ * transaction-scoped advisory lock (P2-13): when another run holds the lock
+ * this returns `{ ran: false, deleted: 0 }` instead of stacking work. Kept in
+ * this file because raw SQL is only allowed here (P1-08b).
+ */
+export async function tryPurgeExpired(db: PrismaClient): Promise<PurgeResult> {
+  return db.$transaction(async (tx) => {
+    const lock = await tx.$queryRaw<Array<{ locked: boolean }>>`
+      SELECT pg_try_advisory_xact_lock(hashtext('app.purge_expired')) AS locked`;
+    if (lock[0]?.locked !== true) return { ran: false, deleted: 0 };
+    const result = await tx.$queryRaw<
+      Array<{ deleted: bigint | number | null }>
+    >`SELECT app.purge_expired() AS deleted`;
+    const raw = result[0]?.deleted ?? 0;
+    return { ran: true, deleted: Number(raw) };
+  });
+}
+
 /** The tenant settings active on the current connection/transaction. */
 export interface ActiveTenantSettings {
   readonly schoolId: string | null;

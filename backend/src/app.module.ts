@@ -10,6 +10,7 @@ import { AppConfigModule } from "./config/config.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { HealthService } from "./health/health.service.js";
+import { SchedulerModule } from "./scheduler/scheduler.module.js";
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { HealthService } from "./health/health.service.js";
     DatabaseModule,
     IdempotencyModule,
     AuditModule,
+    SchedulerModule,
   ],
   controllers: [HealthController],
   providers: [

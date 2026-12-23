@@ -344,7 +344,6 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "school_settings",
       "user_invitations",
       "number_sequences",
-      "idempotency_keys",
       "report_exports",
     ]) {
       expect(byTable.get(table), table).toEqual([
@@ -352,6 +351,14 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
         "tenant_isolation:ALL",
       ]);
     }
+
+    // idempotency_keys additionally carries the P2-13 housekeeping policy:
+    // DELETE of already-expired rows only (app.purge_expired()).
+    expect(byTable.get("idempotency_keys")).toEqual([
+      "platform_read:SELECT",
+      "purge_expired:DELETE",
+      "tenant_isolation:ALL",
+    ]);
 
     // schools: SELECT (own school / membership / platform), INSERT (own
     // created_by), UPDATE (own school / platform); no DELETE policy.

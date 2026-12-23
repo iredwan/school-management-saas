@@ -105,6 +105,7 @@ CREATE POLICY platform_read ON T FOR SELECT
 | `school_memberships` | `USING (school_id = app.current_school_id() OR user_id = app.current_user_id())` so a user can list *their own* memberships before choosing a school; `WITH CHECK (school_id = app.current_school_id())` plus platform write policy for suspend |
 | `audit_logs` | `SELECT`: `school_id = app.current_school_id() OR (school_id IS NULL AND app.platform_mode()) OR app.platform_mode()`. `INSERT`: `school_id IS NULL` (platform events) `OR school_id = app.current_school_id() OR app.platform_mode()` — fail-closed, so a row naming another school is rejected (P1-07 refinement; the service sets the fields). No `UPDATE/DELETE` policy (revoked + trigger) |
 | `user_invitations` | tenant policy for admins; token acceptance uses `SECURITY DEFINER` function `app.find_invitation(token_hash bytea)` (owner-owned, `SET search_path = public, app`) that returns the single matching pending row |
+| `idempotency_keys` (extra, P2-13) | standard `tenant_isolation` + `platform_read`, plus `purge_expired` `FOR DELETE USING (app.platform_mode() AND expires_at < now())`. `app.purge_expired()` toggles `platform_mode` transaction-locally (existing `platform_read` gives the SELECT visibility PostgreSQL requires for DELETE) only while it removes already-expired keys, then restores the previous value — unexpired rows stay invisible and undeletable outside their tenant |
 | Global auth tables (`users`, `password_credentials`, `oauth_accounts`, `auth_sessions`, `email_verification_otps`, `password_reset_tokens`, `oauth_flow_states`, `user_totp_credentials`, `user_recovery_codes`) | **No RLS** (no `school_id`). Protected by app-layer + they are only reachable through `AuthModule` repositories; `sms_app` has no direct path from tenant modules (code-review rule) |
 
 ### 2.4 Mandatory automated checks (`backend/test/integration/rls.spec.ts`)
@@ -339,7 +340,7 @@ Also `payment_unallocated(payment_id, unallocated)` = `amount − Σ active allo
 | `exam_marks_max_check` | `exam_marks` BEFORE INSERT/UPDATE | marks ≤ max; published guard |
 | `app.next_number()` | function | per-school sequential numbers |
 | `app.find_invitation()` | function (SECURITY DEFINER) | token lookup before tenant context |
-| `app.purge_expired()` | called by cron | delete expired sessions/OTPs/reset tokens/oauth states/idempotency keys |
+| `app.purge_expired()` | called by cron (P2-13) | delete expired sessions/OTPs/reset tokens/oauth states (expiry + 7 days) and expired idempotency keys; advisory-locked by the scheduler |
 | `app.apply_tenant_isolation(regclass)` | migration helper | ENABLE + FORCE RLS and create the §2.2 `tenant_isolation` + `platform_read` policies for one tenant table (`SELECT app.apply_tenant_isolation('public.<table>')`); EXECUTE revoked from PUBLIC and `sms_app` (P1-07) |
 
 ## 6. Auth & RLS request flow (normative)
