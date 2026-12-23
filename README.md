@@ -98,7 +98,7 @@ npm run test:integration -w backend
 These are not available yet — they land with their plan tasks:
 
 - RLS policies on tenant tables created so far — **done in P1-07** (every later tenant table gets `SELECT app.apply_tenant_isolation('<table>')` in its own migration; the `sms_app` grants are from **P1-05**; never-hard-delete REVOKEs — **P1-06** audit, **P10-01** finance, **P11-01** exams)
-- Raw SQL anywhere outside `backend/src/database/tenant-raw.ts` — the ESLint restriction lands with **P1-08b** (use `PrismaService.forTenant(ctx)` for model operations and `PrismaService.tenantTransaction(ctx, fn)` for raw SQL / multi-statement units)
+- Raw SQL anywhere outside `backend/src/database/tenant-raw.ts` — **enforced since P1-08b** (ESLint `no-restricted-syntax` in `eslint.config.mjs` + AST guard test `backend/src/database/raw-sql.guard.spec.ts`; `*Unsafe` variants are banned outright — use `PrismaService.forTenant(ctx)` for model operations and `PrismaService.tenantTransaction(ctx, fn)` for raw SQL / multi-statement units)
 - Seed script `db:seed` (two tenants + Super Admin) — **P1-10**
 - Super Admin bootstrap `admin:create` — **P3-14**
 - Authentication flows (password/OTP/Google) — **P2/P3**; all frontend features — **P4+**
