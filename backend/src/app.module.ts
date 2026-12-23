@@ -10,6 +10,7 @@ import { AppConfigModule } from "./config/config.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { HealthService } from "./health/health.service.js";
+import { MailModule } from "./modules/mail/mail.module.js";
 import { SchedulerModule } from "./scheduler/scheduler.module.js";
 
 @Module({
@@ -21,6 +22,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     DatabaseModule,
     IdempotencyModule,
     AuditModule,
+    MailModule,
     SchedulerModule,
   ],
   controllers: [HealthController],
