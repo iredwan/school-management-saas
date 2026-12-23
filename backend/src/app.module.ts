@@ -1,5 +1,8 @@
 import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { RequestContextModule } from "./common/context/context.module.js";
+import { AppThrottlerModule } from "./common/throttle/throttle.module.js";
+import { AppThrottlerGuard } from "./common/throttle/throttler.guard.js";
 import { AppLoggingModule } from "./common/logging/logging.module.js";
 import { AppConfigModule } from "./config/config.module.js";
 import { DatabaseModule } from "./database/database.module.js";
@@ -11,9 +14,13 @@ import { HealthService } from "./health/health.service.js";
     AppConfigModule,
     AppLoggingModule,
     RequestContextModule,
+    AppThrottlerModule,
     DatabaseModule,
   ],
   controllers: [HealthController],
-  providers: [HealthService],
+  providers: [
+    HealthService,
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
+  ],
 })
 export class AppModule {}
