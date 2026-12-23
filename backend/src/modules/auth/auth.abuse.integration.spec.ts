@@ -4,7 +4,15 @@ import { Controller, Get } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import pg from "pg";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type {
   AuthMe,
   CsrfToken,
@@ -304,42 +312,66 @@ describe("P3-13: enumeration parity (S-07)", () => {
     );
   });
 
-  it("login: unknown email and wrong password produce identical 401 bodies and comparable timing", async () => {
+  it("login: unknown email and wrong password produce identical 401 bodies and the same Argon2 work", async () => {
     const fx = await registerAndVerify("enum-login");
-    const timings: { unknown: number; wrong: number } = {
-      unknown: 0,
-      wrong: 0,
+    const pwSvc = app.get(PasswordService);
+    // (unknown email -> dummyVerify, wrong password -> verify). This is the
+    // deterministic guarantee behind the timing parity; wall-clock timings on
+    // shared CI runners are only used as a loose sanity bound (medians).
+    const dummySpy = vi.spyOn(pwSvc, "dummyVerify");
+    const verifySpy = vi.spyOn(pwSvc, "verify");
+    const timings: { unknown: number[]; wrong: number[] } = {
+      unknown: [],
+      wrong: [],
     };
-    const samples = 3;
+    const samples = 5;
     let unknownBody = "";
     let wrongBody = "";
-    for (let i = 0; i < samples; i += 1) {
-      let start = performance.now();
-      const unknown = await withCsrf(
-        request(app.getHttpServer()).post("/api/v1/auth/login"),
-      ).send(
-        loginBody(`p313-enum-nobody-${i}-${runId}@example.test`, PW_OTHER),
-      );
-      timings.unknown += performance.now() - start;
-      expect(unknown.status).toBe(401);
-      unknownBody = JSON.stringify((unknown.body as ErrorEnvelope).error);
+    let dummyCalls = 0;
+    let verifyCalls = 0;
+    try {
+      for (let i = 0; i < samples; i += 1) {
+        let start = performance.now();
+        const unknown = await withCsrf(
+          request(app.getHttpServer()).post("/api/v1/auth/login"),
+        ).send(
+          loginBody(`p313-enum-nobody-${i}-${runId}@example.test`, PW_OTHER),
+        );
+        timings.unknown.push(performance.now() - start);
+        expect(unknown.status).toBe(401);
+        unknownBody = JSON.stringify((unknown.body as ErrorEnvelope).error);
 
-      start = performance.now();
-      const wrong = await withCsrf(
-        request(app.getHttpServer()).post("/api/v1/auth/login"),
-      ).send(loginBody(fx.email, PW_OTHER));
-      timings.wrong += performance.now() - start;
-      expect(wrong.status).toBe(401);
-      wrongBody = JSON.stringify((wrong.body as ErrorEnvelope).error);
+        start = performance.now();
+        const wrong = await withCsrf(
+          request(app.getHttpServer()).post("/api/v1/auth/login"),
+        ).send(loginBody(fx.email, PW_OTHER));
+        timings.wrong.push(performance.now() - start);
+        expect(wrong.status).toBe(401);
+        wrongBody = JSON.stringify((wrong.body as ErrorEnvelope).error);
+      }
+      dummyCalls = dummySpy.mock.calls.length;
+      verifyCalls = verifySpy.mock.calls.length;
+    } finally {
+      dummySpy.mockRestore();
+      verifySpy.mockRestore();
     }
     expect(unknownBody).toBe(wrongBody);
     expect(unknownBody).toContain("Invalid email or password.");
-    const avgUnknown = timings.unknown / samples;
-    const avgWrong = timings.wrong / samples;
-    expect(Math.abs(avgUnknown - avgWrong)).toBeLessThan(750);
+    // Unknown email: dummyVerify() -> one real verify() against the dummy
+    // digest. Wrong password: one verify() against the real digest.
+    expect(dummyCalls).toBe(samples);
+    expect(verifyCalls).toBe(samples * 2);
+
+    const median = (values: number[]): number => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)] ?? 0;
+    };
+    const medUnknown = median(timings.unknown);
+    const medWrong = median(timings.wrong);
+    expect(Math.abs(medUnknown - medWrong)).toBeLessThan(1500);
     expect(
-      Math.max(avgUnknown, avgWrong) / Math.min(avgUnknown, avgWrong),
-    ).toBeLessThan(3);
+      Math.max(medUnknown, medWrong) / Math.min(medUnknown, medWrong),
+    ).toBeLessThan(8);
   });
 
   it("forgot-password: known and unknown emails answer identically", async () => {
@@ -422,7 +454,7 @@ describe("P3-13: §5.3 security acceptance tests", () => {
     expect(probeAnonymous.status).toBe(401);
 
     // Teacher role lacks `users.manage` -> 403 FORBIDDEN.
-    const passwords = app.get(PasswordService);
+    const pwSvc = app.get(PasswordService);
     const teacherEmail = `p313-teacher-${runId}@example.test`;
     const teacherUser = await ownerRun(
       {},
@@ -431,7 +463,7 @@ describe("P3-13: §5.3 security acceptance tests", () => {
       [teacherEmail],
     );
     const teacherId = teacherUser.rows[0].id as string;
-    const hash = await passwords.hash(PW_GOOD);
+    const hash = await pwSvc.hash(PW_GOOD);
     await ownerRun(
       {},
       `INSERT INTO password_credentials (user_id, password_hash) VALUES ($1, $2)`,

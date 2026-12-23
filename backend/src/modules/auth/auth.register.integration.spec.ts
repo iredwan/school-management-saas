@@ -3,7 +3,15 @@ import { existsSync } from "node:fs";
 import { Test } from "@nestjs/testing";
 import pg from "pg";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type {
   AuthStatus,
   CsrfToken,
@@ -21,6 +29,7 @@ import {
 } from "../../database/prisma.service.js";
 import { MAIL_TRANSPORT } from "../mail/mail.service.js";
 import { hmacOtpCode } from "./otp/otp.service.js";
+import { PasswordService } from "./password/password.service.js";
 
 // P3-07 integration: POST /auth/register through the full AppModule pipeline
 // with a capture mail transport. Needs DATABASE_URL (sms_owner fixtures) +
@@ -315,40 +324,61 @@ describe("P3-07: POST /auth/register", () => {
     );
     const existingTopKeys = Object.keys(created.body as object);
 
+    // Structural parity: both paths run exactly one Argon2 hash (new -> real
+    // hash, existing -> timing-parity hash). Wall-clock timings on shared CI
+    // runners are noisy, so they are only a loose median-based sanity bound.
+    const pwSvc = app.get(PasswordService);
+    const hashSpy = vi.spyOn(pwSvc, "hash");
+    const hashCallsBefore = hashSpy.mock.calls.length;
     const sampleNew: number[] = [];
     const sampleExisting: number[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      sent.length = 0;
-      const emailNew = `p307-time-new-${i}-${runId}@example.test`;
-      let start = performance.now();
-      const resNew = await postRegister(
-        registerBody(emailNew, `Timing School New ${i}`),
-      );
-      sampleNew.push(performance.now() - start);
-      expect(resNew.status).toBe(201);
-      expect(JSON.stringify(resNew.body)).toMatch(
-        /"status":"verification_sent"/,
-      );
+    const samples = 4;
+    let hashCalls = hashCallsBefore;
+    try {
+      for (let i = 0; i < samples; i += 1) {
+        sent.length = 0;
+        const emailNew = `p307-time-new-${i}-${runId}@example.test`;
+        let start = performance.now();
+        const resNew = await postRegister(
+          registerBody(emailNew, `Timing School New ${i}`),
+        );
+        sampleNew.push(performance.now() - start);
+        expect(resNew.status).toBe(201);
+        expect(JSON.stringify(resNew.body)).toMatch(
+          /"status":"verification_sent"/,
+        );
 
-      start = performance.now();
-      const resExisting = await postRegister(
-        registerBody(existingEmail, `Timing School Again ${i}`),
-      );
-      sampleExisting.push(performance.now() - start);
-      expect(resExisting.status).toBe(201);
-      expect(
-        JSON.stringify((resExisting.body as SuccessEnvelope<AuthStatus>).data),
-      ).toBe(existingData);
-      expect(Object.keys(resExisting.body as object)).toEqual(existingTopKeys);
+        start = performance.now();
+        const resExisting = await postRegister(
+          registerBody(existingEmail, `Timing School Again ${i}`),
+        );
+        sampleExisting.push(performance.now() - start);
+        expect(resExisting.status).toBe(201);
+        expect(
+          JSON.stringify(
+            (resExisting.body as SuccessEnvelope<AuthStatus>).data,
+          ),
+        ).toBe(existingData);
+        expect(Object.keys(resExisting.body as object)).toEqual(
+          existingTopKeys,
+        );
+      }
+      hashCalls = hashSpy.mock.calls.length;
+    } finally {
+      hashSpy.mockRestore();
     }
-    const avg = (values: number[]): number =>
-      values.reduce((sum, value) => sum + value, 0) / values.length;
-    const avgNew = avg(sampleNew);
-    const avgExisting = avg(sampleExisting);
-    expect(Math.abs(avgNew - avgExisting)).toBeLessThan(750);
+    expect(hashCalls - hashCallsBefore).toBe(samples * 2);
+
+    const median = (values: number[]): number => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)] ?? 0;
+    };
+    const medNew = median(sampleNew);
+    const medExisting = median(sampleExisting);
+    expect(Math.abs(medNew - medExisting)).toBeLessThan(1500);
     expect(
-      Math.max(avgNew, avgExisting) / Math.min(avgNew, avgExisting),
-    ).toBeLessThan(3);
+      Math.max(medNew, medExisting) / Math.min(medNew, medExisting),
+    ).toBeLessThan(8);
   });
 
   it("rejects weak/common passwords with 422 and creates nothing", async () => {
