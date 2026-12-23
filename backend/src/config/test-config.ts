@@ -7,7 +7,7 @@ import { parseEnv, type AppConfig } from "./env.schema.js";
 export const TEST_ENV: Readonly<Record<string, string>> = {
   NODE_ENV: "test",
   DATABASE_URL:
-    "postgresql://sms_app:«FREEPI_SECRET:URL_CREDENTIALS_482»@localhost:5432/sms_test",
+    "postgresql://sms_app:test-url_credentials_482@localhost:5432/sms_test",
   SESSION_SECRET: "t".repeat(32),
   OTP_HMAC_SECRET: "o".repeat(32),
   CURSOR_HMAC_SECRET: "c".repeat(32),

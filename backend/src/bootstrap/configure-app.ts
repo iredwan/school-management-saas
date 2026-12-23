@@ -3,6 +3,7 @@ import { Reflector } from "@nestjs/core";
 import cookieParser from "cookie-parser";
 import { json, urlencoded } from "express";
 import helmet from "helmet";
+import { AuditInterceptor } from "../common/audit/audit.interceptor.js";
 import { AllExceptionsFilter } from "../common/errors/all-exceptions.filter.js";
 import { IdempotencyInterceptor } from "../common/idempotency/idempotency.interceptor.js";
 import { ResponseEnvelopeInterceptor } from "../common/http/response-envelope.interceptor.js";
@@ -70,6 +71,9 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
   ];
   const idempotency = providerIfPresent(app, IdempotencyInterceptor);
   if (idempotency !== undefined) interceptors.push(idempotency);
+  // Audit is innermost: a replayed idempotent request must not audit twice.
+  const audit = providerIfPresent(app, AuditInterceptor);
+  if (audit !== undefined) interceptors.push(audit);
   app.useGlobalInterceptors(...interceptors);
 }
 

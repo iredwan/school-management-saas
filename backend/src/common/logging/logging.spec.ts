@@ -15,10 +15,10 @@ const captureStream = {
   },
 };
 
-const SECRET_PASSWORD = "«FREEPI_SECRET:SECRET_475»";
-const SECRET_OTP = "«FREEPI_SECRET:SECRET_476»";
-const SECRET_TOKEN = "«FREEPI_SECRET:SECRET_477»";
-const SECRET_AUTH = "Bearer «FREEPI_SECRET:SECRET_478»";
+const SECRET_PASSWORD = "test-secret-475";
+const SECRET_OTP = "test-secret-476";
+const SECRET_TOKEN = "test-secret-477";
+const SECRET_AUTH = "Bearer test-secret_478";
 const SECRET_COOKIE = "sms_sid=cookie-secret-value";
 
 @Controller("probe")

@@ -5,7 +5,7 @@ import {
   resolveRequestId,
   type RequestWithId,
 } from "../http/request-id.js";
-import { CTX_REQUEST_ID } from "./context.constants.js";
+import { CTX_IP, CTX_REQUEST_ID } from "./context.constants.js";
 import { RequestContextService } from "./request-context.service.js";
 
 /**
@@ -28,6 +28,8 @@ import { RequestContextService } from "./request-context.service.js";
             request.requestId ??
             resolveRequestId(request.headers?.[REQUEST_ID_HEADER]);
           cls.set(CTX_REQUEST_ID, id);
+          const ip = (req as { ip?: unknown }).ip;
+          if (typeof ip === "string") cls.set(CTX_IP, ip);
         },
       },
     }),

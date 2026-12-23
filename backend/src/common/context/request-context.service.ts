@@ -3,6 +3,7 @@ import type { Role } from "@sms/contracts";
 import { ClsService } from "nestjs-cls";
 import type { TenantCtx } from "../../database/tenant-context.js";
 import {
+  CTX_IP,
   CTX_PLATFORM_MODE,
   CTX_REQUEST_ID,
   CTX_ROLE,
@@ -55,6 +56,10 @@ export class RequestContextService {
 
   get platformMode(): boolean {
     return this.cls.get<boolean>(CTX_PLATFORM_MODE) === true;
+  }
+
+  get ip(): string | undefined {
+    return this.cls.get<string>(CTX_IP);
   }
 
   setUser(input: RequestUserInput): void {
