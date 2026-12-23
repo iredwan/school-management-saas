@@ -55,6 +55,14 @@ npm run prisma:migrate:deploy -w backend   # uses MIGRATION_DATABASE_URL (sms_ow
 - Create a new migration (dev only): `npm run prisma:migrate:dev -w backend -- --create-only --name <name>` — uses `SHADOW_DATABASE_URL` (`sms_shadow`, created by `init/00-roles.sh`) per WF-22 / ADR-012.
 - Runtime connections use `DATABASE_URL` (`sms_app`); DDL/migrations use `MIGRATION_DATABASE_URL` (`sms_owner`) — see `backend/prisma.config.ts` (ADR-012). Table privileges for `sms_app` arrived in **P1-05**; every tenant table has forced RLS since **P1-07** (a query without the `app.current_school_id` transaction context returns 0 rows).
 
+**Seed dev/test data (optional, dev/test only — refuses `NODE_ENV=production`):**
+
+```bash
+npm run db:seed -w backend     # builds, then runs dist/database/seed/main.js as sms_app
+```
+
+Creates (idempotently — a second run prints "already seeded" and changes nothing) one Super Admin (`super.admin@seed.example.test`), two active schools (`seed-school-a`, `seed-school-b`) with their settings, and an admin/teacher/accountant membership per school. The remaining `05_Schema.md` §9 fixtures land with their tables: password credentials (P3-03), academic year/classes/sections (P7), students (P8), invoices/payments (P10), grading scale (P11).
+
 **Run the dev servers (two terminals):**
 
 ```powershell
@@ -104,7 +112,6 @@ These are not available yet — they land with their plan tasks:
 
 - RLS policies on tenant tables created so far — **done in P1-07** (every later tenant table gets `SELECT app.apply_tenant_isolation('<table>')` in its own migration; the `sms_app` grants are from **P1-05**; never-hard-delete REVOKEs — **P1-06** audit, **P10-01** finance, **P11-01** exams)
 - Raw SQL anywhere outside `backend/src/database/tenant-raw.ts` — **enforced since P1-08b** (ESLint `no-restricted-syntax` in `eslint.config.mjs` + AST guard test `backend/src/database/raw-sql.guard.spec.ts`; `*Unsafe` variants are banned outright — use `PrismaService.forTenant(ctx)` for model operations and `PrismaService.tenantTransaction(ctx, fn)` for raw SQL / multi-statement units)
-- Seed script `db:seed` (two tenants + Super Admin) — **P1-10**
 - Super Admin bootstrap `admin:create` — **P3-14**
 - Authentication flows (password/OTP/Google) — **P2/P3**; all frontend features — **P4+**
 
