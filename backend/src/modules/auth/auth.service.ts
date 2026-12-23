@@ -1,12 +1,22 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
-import type { AuthStatus, RegisterInput } from "@sms/contracts";
+import {
+  permissionsForRole,
+  type AuthMe,
+  type AuthStatus,
+  type MembershipRole,
+  type RegisterInput,
+  type ResendVerificationInput,
+  type VerifyEmailInput,
+} from "@sms/contracts";
 import { APP_CONFIG, type AppConfig } from "../../config/env.schema.js";
 import { AuditService } from "../../common/audit/audit.service.js";
+import { AppError } from "../../common/errors/app-error.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { uuidv7 } from "../../common/util/uuid.js";
 import { MailService } from "../mail/mail.service.js";
 import type { MailLocale } from "../mail/mail.templates.js";
+import type { Role } from "@sms/contracts";
 import { Prisma } from "../../generated/prisma/client.js";
 import { AuthRepository } from "./auth.repository.js";
 import { OtpService } from "./otp/otp.service.js";
@@ -31,6 +41,12 @@ export function schoolSlugFor(name: string): string {
     .replace(/^-+|-+$/g, "");
   const prefix = base.length >= 3 ? base : "school";
   return `${prefix.slice(0, 54)}-${randomBytes(4).toString("hex")}`;
+}
+
+export interface VerifyEmailResult {
+  readonly me: AuthMe;
+  readonly sid: string;
+  readonly maxAgeMs: number;
 }
 
 /**
@@ -165,5 +181,129 @@ export class AuthService {
       actorRole: "school_admin",
     });
     return { status: "verification_sent" };
+  }
+
+  /**
+   * Builds the `AuthMe` payload (P3-08/P3-09): user, active memberships with
+   * their school names (tenant-scoped read so RLS applies), the active school
+   * and the permissions of its membership role.
+   */
+  async buildAuthMe(
+    userId: string,
+    activeSchoolId: string | null,
+  ): Promise<AuthMe> {
+    const user = await this.repo.findUserById(userId);
+    if (user === null) throw new AppError("UNAUTHENTICATED");
+    const memberships = await this.db.tenantTransaction({ userId }, (tx) =>
+      tx.schoolMembership.findMany({
+        where: { userId, status: "active" },
+        include: { school: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    );
+    const activeMembership =
+      activeSchoolId === null
+        ? null
+        : (memberships.find((m) => m.schoolId === activeSchoolId) ?? null);
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        locale: user.locale === "en" ? "en" : "bn",
+        emailVerified: user.emailVerifiedAt !== null,
+        platformRole: user.platformRole,
+      },
+      memberships: memberships.map((m) => ({
+        schoolId: m.schoolId,
+        schoolName: m.school?.name ?? "",
+        role: m.role as MembershipRole,
+        status: "active" as const,
+      })),
+      activeSchoolId,
+      permissions:
+        activeMembership === null
+          ? []
+          : permissionsForRole(activeMembership.role as Role),
+    };
+  }
+
+  /** Picks the only active membership's school, otherwise null. */
+  private async chooseActiveSchool(userId: string): Promise<string | null> {
+    const memberships = await this.db.tenantTransaction({ userId }, (tx) =>
+      tx.schoolMembership.findMany({
+        where: { userId, status: "active" },
+        select: { schoolId: true },
+      }),
+    );
+    return memberships.length === 1 ? (memberships[0]?.schoolId ?? null) : null;
+  }
+
+  /**
+   * `POST /auth/verify-email` (P3-08): verifies the email OTP (expiry, attempt
+   * limit, single-use — OtpService), marks the email verified, auto-creates a
+   * session (rotating any existing cookie session) and returns `AuthMe`.
+   */
+  async verifyEmail(
+    input: VerifyEmailInput,
+    meta: ClientMeta & { readonly csrfToken: string },
+  ): Promise<VerifyEmailResult> {
+    const user = await this.repo.findUserByEmail(input.email);
+    if (user === null) {
+      // Unknown email: same shape as a wrong code, no OTP state disclosed.
+      throw new AppError("OTP_INVALID", "Incorrect code.");
+    }
+    await this.otp.verify(user.id, input.code);
+    const verifiedUser = await this.repo.markEmailVerified(user.id, new Date());
+    const activeSchoolId = await this.chooseActiveSchool(user.id);
+
+    const created = await this.sessions.create({
+      userId: user.id,
+      activeSchoolId,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      csrfToken: meta.csrfToken,
+    });
+    await this.recordAudit({
+      action: "auth.email_verified",
+      schoolId: activeSchoolId,
+      actorUserId: user.id,
+      actorRole: activeSchoolId === null ? null : "school_admin",
+    });
+    const me = await this.buildAuthMe(verifiedUser.id, activeSchoolId);
+    return { me, sid: created.token, maxAgeMs: created.maxAgeMs };
+  }
+
+  /**
+   * `POST /auth/resend-verification` (P3-08): generic response for unknown or
+   * already-verified emails; enforces the resend cooldown for real pending
+   * accounts; invalidates the previous OTP and emails a fresh code.
+   */
+  async resendVerification(
+    input: ResendVerificationInput,
+  ): Promise<AuthStatus> {
+    const user = await this.repo.findUserByEmail(input.email);
+    if (user === null || user.emailVerifiedAt !== null) {
+      return { status: "sent" };
+    }
+    const waitSeconds = await this.otp.remainingCooldownSeconds(user.id);
+    if (waitSeconds > 0) {
+      throw new AppError(
+        "RATE_LIMITED",
+        `Please wait ${waitSeconds} seconds before requesting a new code.`,
+        { httpStatus: 429 },
+      );
+    }
+    const issued = await this.otp.issue(user.id);
+    await this.mail.sendVerificationOtp(user.email, toMailLocale(user.locale), {
+      name: user.name,
+      code: issued.code,
+    });
+    await this.recordAudit({
+      action: "auth.verification_resent",
+      actorUserId: user.id,
+      actorRole: null,
+    });
+    return { status: "sent" };
   }
 }

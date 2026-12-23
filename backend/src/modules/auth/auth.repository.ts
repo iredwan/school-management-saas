@@ -28,6 +28,13 @@ export class AuthRepository {
     return this.db.user.findUnique({ where: { id } });
   }
 
+  markEmailVerified(userId: string, at: Date): Promise<User> {
+    return this.db.user.update({
+      where: { id: userId },
+      data: { emailVerifiedAt: at, lastLoginAt: at },
+    });
+  }
+
   // --- email_verification_otps --------------------------------------------
 
   findActiveOtp(userId: string): Promise<EmailVerificationOtp | null> {
