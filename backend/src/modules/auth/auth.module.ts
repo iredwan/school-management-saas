@@ -4,6 +4,10 @@ import { DatabaseModule } from "../../database/database.module.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthRepository } from "./auth.repository.js";
 import { AuthService } from "./auth.service.js";
+import {
+  GOOGLE_OIDC,
+  HttpGoogleOidcClient,
+} from "./google/google-oidc.client.js";
 import { OtpService } from "./otp/otp.service.js";
 import { PasswordService } from "./password/password.service.js";
 import { SessionService } from "./session/session.service.js";
@@ -21,6 +25,7 @@ import { SessionService } from "./session/session.service.js";
     OtpService,
     SessionService,
     AuthService,
+    { provide: GOOGLE_OIDC, useClass: HttpGoogleOidcClient },
   ],
   exports: [
     AuthRepository,

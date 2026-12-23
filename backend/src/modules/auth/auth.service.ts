@@ -17,6 +17,12 @@ import { AuditService } from "../../common/audit/audit.service.js";
 import { AppError } from "../../common/errors/app-error.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import { uuidv7 } from "../../common/util/uuid.js";
+import { decryptSecret, encryptSecret } from "./crypto/secret-box.js";
+import {
+  GOOGLE_OIDC,
+  type GoogleClaims,
+  type GoogleOidcClient,
+} from "./google/google-oidc.client.js";
 import { MailService } from "../mail/mail.service.js";
 import type { MailLocale } from "../mail/mail.templates.js";
 import type { Role } from "@sms/contracts";
@@ -76,6 +82,7 @@ export class AuthService {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(MailService) private readonly mail: MailService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(GOOGLE_OIDC) private readonly google: GoogleOidcClient,
   ) {}
 
   protected async recordAudit(input: {
@@ -531,4 +538,225 @@ export class AuthService {
     });
     return { status: "ok" };
   }
+
+  private googleRedirectUri(): string {
+    if (this.config.GOOGLE_REDIRECT_URI !== undefined) {
+      return this.config.GOOGLE_REDIRECT_URI;
+    }
+    return (
+      this.config.API_BASE_URL.replace(/\/+$/g, "") +
+      "/api/v1/auth/google/callback"
+    );
+  }
+
+  private sha256(value: string): Buffer {
+    return createHash("sha256").update(value, "utf8").digest();
+  }
+
+  /**
+   * `GET /auth/google` (P3-11): creates a single-use OAuth flow state
+   * (hashed state + nonce, AES-GCM-encrypted PKCE verifier, optional safe
+   * `next` path, 10 min expiry) and returns the Google authorization URL.
+   */
+  async googleStart(nextPath?: string): Promise<{ redirectUrl: string }> {
+    const now = new Date();
+    const stateValue = randomBytes(32).toString("base64url");
+    const nonceValue = randomBytes(32).toString("base64url");
+    const verifierValue = randomBytes(32).toString("base64url");
+    const challengeValue = this.sha256(verifierValue).toString("base64url");
+    await this.repo.createOAuthFlowState({
+      stateHash: this.sha256(stateValue),
+      nonceHash: this.sha256(nonceValue),
+      codeVerifierEnc: encryptSecret(verifierValue, this.config.SESSION_SECRET),
+      nextPath: safeNextPath(nextPath),
+      expiresAt: new Date(now.getTime() + 10 * 60_000),
+    });
+    const redirectUrl = await this.google.buildAuthorizationUrl({
+      state: stateValue,
+      nonce: nonceValue,
+      codeChallenge: challengeValue,
+      redirectUri: this.googleRedirectUri(),
+    });
+    return { redirectUrl };
+  }
+
+  /**
+   * Links/logs in the Google identity (P3-11): identity is
+   * `oauth_accounts(provider, provider_user_id)` (email changes keep the
+   * identity); a new email creates a verified user + linked account; an
+   * existing verified account is linked by email; an existing unverified
+   * password account is never auto-merged (`account_exists_unverified`).
+   */
+  private async resolveGoogleUser(
+    claims: GoogleClaims,
+    allowEmailLookup = true,
+  ): Promise<string | null> {
+    const linked = await this.repo.findOAuthAccount("google", claims.sub);
+    if (linked !== null) return linked.userId;
+
+    if (allowEmailLookup) {
+      const existing = await this.repo.findUserByEmail(claims.email);
+      if (existing !== null) {
+        if (existing.emailVerifiedAt === null) return null;
+        try {
+          await this.repo.createOAuthAccount({
+            userId: existing.id,
+            provider: "google",
+            providerUserId: claims.sub,
+            emailAtLink: claims.email,
+          });
+          return existing.id;
+        } catch (error) {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
+          ) {
+            const raced = await this.repo.findOAuthAccount(
+              "google",
+              claims.sub,
+            );
+            if (raced !== null) return raced.userId;
+            return this.resolveGoogleUser(claims, false);
+          }
+          throw error;
+        }
+      }
+    }
+
+    try {
+      const created = await this.db.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            email: claims.email,
+            name: claims.name ?? claims.email.split("@")[0] ?? "Google User",
+            emailVerifiedAt: new Date(),
+            locale: "bn",
+          },
+        });
+        await tx.oauthAccount.create({
+          data: {
+            userId: user.id,
+            provider: "google",
+            providerUserId: claims.sub,
+            emailAtLink: claims.email,
+          },
+        });
+        return user;
+      });
+      return created.id;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        return this.resolveGoogleUser(claims, true);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * `GET /auth/google/callback` (P3-11): validates single-use state + nonce,
+   * exchanges the code with the PKCE verifier, applies the linking rules and
+   * starts a session. All failures become safe frontend error redirects.
+   */
+  async googleCallback(
+    input: {
+      readonly code?: string;
+      readonly state?: string;
+      readonly error?: string;
+    },
+    meta: ClientMeta & { readonly csrfToken: string },
+  ): Promise<{ redirectUrl: string; sid?: string; maxAgeMs?: number }> {
+    const frontend = this.config.FRONTEND_URL.replace(/\/+$/g, "");
+    const errorRedirect = (code: string) => ({
+      redirectUrl: `${frontend}/auth/error?code=${code}`,
+    });
+
+    if (
+      input.error !== undefined ||
+      input.code === undefined ||
+      input.state === undefined
+    ) {
+      return errorRedirect(
+        input.error === "access_denied" ? "access_denied" : "state_mismatch",
+      );
+    }
+
+    const now = new Date();
+    const flow = await this.repo.findOAuthFlowStateByHash(
+      this.sha256(input.state),
+    );
+    if (
+      flow === null ||
+      flow.consumedAt !== null ||
+      flow.expiresAt.getTime() <= now.getTime()
+    ) {
+      return errorRedirect("state_mismatch");
+    }
+    const consumed = await this.repo.consumeOAuthFlowState(flow.id, now);
+    if (consumed !== 1) return errorRedirect("state_mismatch");
+
+    let claims: GoogleClaims;
+    try {
+      const verifierValue = decryptSecret(
+        Buffer.from(flow.codeVerifierEnc),
+        this.config.SESSION_SECRET,
+      );
+      claims = await this.google.exchangeCode({
+        code: input.code,
+        state: input.state,
+        codeVerifier: verifierValue,
+        redirectUri: this.googleRedirectUri(),
+      });
+    } catch {
+      return errorRedirect("google_failed");
+    }
+
+    if (
+      claims.nonce === undefined ||
+      !this.sha256(claims.nonce).equals(Buffer.from(flow.nonceHash))
+    ) {
+      return errorRedirect("state_mismatch");
+    }
+    if (
+      claims.email_verified !== true ||
+      claims.email.length === 0 ||
+      claims.sub.length === 0
+    ) {
+      return errorRedirect("google_unverified_email");
+    }
+
+    const userId = await this.resolveGoogleUser(claims);
+    if (userId === null) return errorRedirect("account_exists_unverified");
+
+    const activeSchoolId = await this.chooseActiveSchool(userId);
+    const created = await this.sessions.create({
+      userId,
+      activeSchoolId,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      csrfToken: meta.csrfToken,
+    });
+    await this.repo.updateLastLogin(userId, new Date());
+    await this.recordAudit({
+      action: "auth.google_login",
+      schoolId: activeSchoolId,
+      actorUserId: userId,
+      actorRole: null,
+    });
+    return {
+      redirectUrl: `${frontend}${flow.nextPath ?? "/app/dashboard"}`,
+      sid: created.token,
+      maxAgeMs: created.maxAgeMs,
+    };
+  }
+}
+
+/** Only same-origin relative paths are accepted for post-login redirects. */
+export function safeNextPath(value: string | undefined): string | null {
+  if (typeof value !== "string") return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  if (value.includes("\\") || value.length > 512) return null;
+  return value;
 }

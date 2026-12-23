@@ -229,4 +229,55 @@ export class AuthRepository {
       orderBy: { createdAt: "desc" },
     });
   }
+
+  // --- oauth_accounts / oauth_flow_states ---------------------------------
+
+  createOAuthFlowState(data: {
+    readonly stateHash: Buffer;
+    readonly nonceHash: Buffer;
+    readonly codeVerifierEnc: Buffer;
+    readonly nextPath: string | null;
+    readonly expiresAt: Date;
+  }) {
+    return this.db.oauthFlowState.create({
+      data: {
+        stateHash: new Uint8Array(data.stateHash),
+        nonceHash: new Uint8Array(data.nonceHash),
+        codeVerifierEnc: new Uint8Array(data.codeVerifierEnc),
+        nextPath: data.nextPath,
+        expiresAt: data.expiresAt,
+      },
+    });
+  }
+
+  findOAuthFlowStateByHash(stateHash: Buffer) {
+    return this.db.oauthFlowState.findUnique({
+      where: { stateHash: new Uint8Array(stateHash) },
+    });
+  }
+
+  async consumeOAuthFlowState(id: string, at: Date): Promise<number> {
+    const result = await this.db.oauthFlowState.updateMany({
+      where: { id, consumedAt: null },
+      data: { consumedAt: at },
+    });
+    return result.count;
+  }
+
+  findOAuthAccount(provider: string, providerUserId: string) {
+    return this.db.oauthAccount.findUnique({
+      where: {
+        provider_providerUserId: { provider, providerUserId },
+      },
+    });
+  }
+
+  createOAuthAccount(data: {
+    readonly userId: string;
+    readonly provider: string;
+    readonly providerUserId: string;
+    readonly emailAtLink: string;
+  }) {
+    return this.db.oauthAccount.create({ data });
+  }
 }

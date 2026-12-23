@@ -5,6 +5,7 @@ import {
   HttpCode,
   Inject,
   Post,
+  Query,
   Req,
   Res,
 } from "@nestjs/common";
@@ -179,6 +180,44 @@ export class AuthController {
     @Body({ schema: ResetPasswordSchema }) body: ResetPasswordInput,
   ): Promise<AuthStatus> {
     return this.auth.resetPassword(body);
+  }
+  /** Starts the Google OIDC flow (302 to Google; P3-11). */
+  @Public()
+  @Get("google")
+  async googleStart(
+    @Query("next") next: unknown,
+    @Res() res: Response,
+  ): Promise<void> {
+    const started = await this.auth.googleStart(
+      typeof next === "string" ? next : undefined,
+    );
+    res.redirect(302, started.redirectUrl);
+  }
+
+  /** Google OIDC callback: links/signs in and redirects to the frontend. */
+  @Public()
+  @Get("google/callback")
+  async googleCallback(
+    @Req() req: Request,
+    @Query() query: Record<string, unknown>,
+    @Res() res: Response,
+  ): Promise<void> {
+    const csrfValue = ensureCsrfCookie(req, res, this.config);
+    const result = await this.auth.googleCallback(
+      {
+        code: typeof query.code === "string" ? query.code : undefined,
+        state: typeof query.state === "string" ? query.state : undefined,
+        error: typeof query.error === "string" ? query.error : undefined,
+      },
+      { ...clientMeta(req), csrfToken: csrfValue },
+    );
+    if (result.sid !== undefined) {
+      setSessionCookie(res, this.config, result.sid, {
+        rememberMe: false,
+        maxAgeMs: result.maxAgeMs ?? 0,
+      });
+    }
+    res.redirect(302, result.redirectUrl);
   }
 }
 
