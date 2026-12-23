@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import { THEME_COOKIE, parseThemePreference } from "@/lib/theme";
 import "../styles/tokens.css";
 
@@ -29,10 +31,12 @@ export default async function RootLayout({
   const themePreference = parseThemePreference(
     cookieStore.get(THEME_COOKIE)?.value,
   );
+  const locale = await getLocale();
+  const messages = await getMessages();
 
   return (
     <html
-      lang="bn"
+      lang={locale}
       data-theme={themePreference}
       className={`${inter.variable} ${notoSansBengali.variable}`}
       suppressHydrationWarning
@@ -42,7 +46,9 @@ export default async function RootLayout({
             (next/script's beforeInteractive loads asynchronously and can flash). */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/theme-init.js" />
-        {children}
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );
