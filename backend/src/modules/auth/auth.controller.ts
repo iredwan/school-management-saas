@@ -9,14 +9,18 @@ import {
   Res,
 } from "@nestjs/common";
 import {
+  ForgotPasswordSchema,
   LoginSchema,
   RegisterSchema,
   ResendVerificationSchema,
+  ResetPasswordSchema,
   VerifyEmailSchema,
   type AuthMe,
   type AuthStatus,
   type CsrfToken,
+  type ForgotPasswordInput,
   type LoginInput,
+  type ResetPasswordInput,
   type RegisterInput,
   type ResendVerificationInput,
   type VerifyEmailInput,
@@ -153,6 +157,28 @@ export class AuthController {
     @Body({ schema: ResendVerificationSchema }) body: ResendVerificationInput,
   ): Promise<AuthStatus> {
     return this.auth.resendVerification(body);
+  }
+  /** Always-generic password reset request (P3-10). */
+  @Public()
+  @Post("forgot-password")
+  @HttpCode(200)
+  @RateLimit("forgotPassword")
+  forgotPassword(
+    @Body({ schema: ForgotPasswordSchema }) body: ForgotPasswordInput,
+    @Req() req: Request,
+  ): Promise<AuthStatus> {
+    return this.auth.forgotPassword(body, clientMeta(req));
+  }
+
+  /** Consumes a single-use reset token, updates the password and revokes all sessions (P3-10). */
+  @Public()
+  @Post("reset-password")
+  @HttpCode(200)
+  @RateLimit("login")
+  resetPassword(
+    @Body({ schema: ResetPasswordSchema }) body: ResetPasswordInput,
+  ): Promise<AuthStatus> {
+    return this.auth.resetPassword(body);
   }
 }
 

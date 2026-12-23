@@ -1,11 +1,13 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   permissionsForRole,
   type AuthMe,
   type AuthStatus,
+  type ForgotPasswordInput,
   type LoginInput,
   type MembershipRole,
+  type ResetPasswordInput,
   type RegisterInput,
   type ResendVerificationInput,
   type VerifyEmailInput,
@@ -431,6 +433,101 @@ export class AuthService {
     await this.recordAudit({
       action: "auth.logout",
       actorUserId: userId,
+    });
+    return { status: "ok" };
+  }
+
+  /** `POST /auth/forgot-password` (P3-10): always generic, never reveals existence. */
+  async forgotPassword(
+    input: ForgotPasswordInput,
+    meta: ClientMeta,
+  ): Promise<AuthStatus> {
+    const now = new Date();
+    const rawValue = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(rawValue, "utf8").digest();
+    const user = await this.repo.findUserByEmail(input.email);
+    if (user === null) {
+      // Same hashing work as the real path (timing parity, S-07).
+      createHash("sha256").update(tokenHash).digest();
+      return { status: "sent" };
+    }
+    await this.repo.invalidateUnusedResetTokens(user.id, now);
+    await this.repo.createResetToken({
+      userId: user.id,
+      tokenHash,
+      expiresAt: new Date(
+        now.getTime() + this.config.PASSWORD_RESET_TTL_MINUTES * 60_000,
+      ),
+      requestedIp: meta.ip,
+    });
+    const resetUrl = `${this.config.FRONTEND_URL}/reset-password?token=${rawValue}`;
+    await this.mail.sendPasswordReset(user.email, toMailLocale(user.locale), {
+      name: user.name,
+      resetUrl,
+    });
+    await this.recordAudit({
+      action: "auth.password_reset_requested",
+      actorUserId: user.id,
+      actorRole: null,
+    });
+    return { status: "sent" };
+  }
+
+  /**
+   * `POST /auth/reset-password` (P3-10, Business Spec §4.1.1): token is
+   * single-use + ≤30 min; password policy enforced before consuming the
+   * token; in one transaction the token is marked used, the credential
+   * updated and every session of the user revoked; notification email and
+   * audit follow the commit.
+   */
+  async resetPassword(input: ResetPasswordInput): Promise<AuthStatus> {
+    const tokenHash = createHash("sha256").update(input.token, "utf8").digest();
+    const row = await this.repo.findResetTokenByHash(tokenHash);
+    const invalid = (): AppError =>
+      new AppError(
+        "VALIDATION_ERROR",
+        "This reset link is invalid or has expired.",
+        {
+          httpStatus: 400,
+          fieldErrors: { token: "Generic invalid token message" },
+        },
+      );
+    if (
+      row === null ||
+      row.usedAt !== null ||
+      row.expiresAt.getTime() <= Date.now()
+    ) {
+      throw invalid();
+    }
+    const user = await this.repo.findUserById(row.userId);
+    if (user === null) throw invalid();
+    this.passwords.assertPolicy(input.password, { email: user.email });
+
+    const newHash = await this.passwords.hash(input.password);
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { id: row.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) throw invalid();
+      await tx.passwordCredential.update({
+        where: { userId: user.id },
+        data: { passwordHash: newHash, passwordChangedAt: now },
+      });
+      await tx.authSession.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now, revokedReason: "password_reset" },
+      });
+    });
+
+    await this.mail.sendPasswordChanged(user.email, toMailLocale(user.locale), {
+      name: user.name,
+    });
+    await this.recordAudit({
+      action: "auth.password_reset",
+      actorUserId: user.id,
+      actorRole: null,
     });
     return { status: "ok" };
   }
