@@ -1,23 +1,36 @@
-import { existsSync } from "node:fs";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module.js";
+import {
+  EnvValidationError,
+  parseEnv,
+  type AppConfig,
+} from "./config/env.schema.js";
+import { loadEnvFiles } from "./config/load-env.js";
 
-// Bootstrap env loading with the same candidate pattern as prisma.config.ts
-// (no dotenv package). P2-01 replaces this with the ConfigModule / Zod env
-// schema (TRD §8); until then PrismaService needs DATABASE_URL from .env.
-for (const candidate of [".env", "../.env"]) {
-  if (existsSync(candidate)) {
-    process.loadEnvFile(candidate);
-    break;
-  }
+/** Validates the environment before Nest boots (clean fail-fast message). */
+function loadConfig(): AppConfig {
+  loadEnvFiles();
+  return parseEnv(process.env);
 }
 
 async function bootstrap(): Promise<void> {
+  let config: AppConfig;
+  try {
+    config = loadConfig();
+  } catch (error) {
+    if (error instanceof EnvValidationError) {
+      process.stderr.write(`${error.message}\n`);
+      process.exit(1);
+      return;
+    }
+    throw error;
+  }
+
   const app = await NestFactory.create(AppModule);
   // Lets the process signals close the app, so PrismaService.onModuleDestroy
   // disconnects the pool.
   app.enableShutdownHooks();
-  await app.listen(4000);
+  await app.listen(config.PORT);
 }
 
 void bootstrap();

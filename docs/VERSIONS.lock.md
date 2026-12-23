@@ -62,10 +62,13 @@
 | `file-type` | latest (ESM) | **22.2.0** | 2026-10-14 |
 | `multer` (chosen over `busboy`, TRD allows either — Decisions WF-06) | latest | **2.5.0** | 2026-10-22 |
 
+> Installed on `main` at **P2-01** (2026-12-23): `@nestjs/config` 12.0.1, `@nestjs/schedule` 12.0.2, `@nestjs/swagger` 12.0.5, `@nestjs/throttler` 6.7.1, `nestjs-cls` 7.0.2, `nestjs-pino` 5.3.1, `pino` 10.4.0, `pino-http` 11.0.0, `helmet` 8.3.0, `cookie-parser` 1.4.7, `zod` 4.6.7 (backend), plus dev `supertest` 7.3.1, `@types/supertest` 7.2.1, `@types/cookie-parser` 1.4.10. Trivial root `overrides` for transitive advisories: see Decisions log WF-24/WF-25.
+
 > Note (2026-11-20): `@nestjs/platform-express@12.5.1` pins `multer` **exactly 2.5.0** — identical to the WF-06 selection; the future direct `multer@2.5.0 -E` install (P6-03) dedupes to one copy.
 | `@types/multer` | latest | **2.3.0** | 2026-09-28 |
 | `helmet` | latest | **8.3.0** | 2026-07-12 |
 | `cookie-parser` | latest | **1.4.7** | 2024-10-08 |
+| `@types/cookie-parser` (types for cookie-parser; no peer constraints, added at P2-01) | latest | **1.4.10** | 2025-10-24 |
 | `otplib` | latest | **13.5.0** | 2026-08-21 |
 | `vitest` | latest (Node 24 compatible) | **5.0.5** | 2026-10-15 |
 | `supertest` | latest | **7.3.1** | 2026-10-02 |
