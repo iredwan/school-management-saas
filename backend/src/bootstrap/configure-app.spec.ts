@@ -3,6 +3,7 @@ import { Test } from "@nestjs/testing";
 import type { Request } from "express";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testConfig } from "../config/test-config.js";
+import { PrismaService } from "../database/prisma.service.js";
 import { HealthController } from "../health/health.controller.js";
 import { HealthService } from "../health/health.service.js";
 import { configureApp, BODY_LIMIT } from "./configure-app.js";
@@ -30,7 +31,13 @@ class SecurityProbeController {
 
 @Module({
   controllers: [SecurityProbeController, HealthController],
-  providers: [HealthService],
+  providers: [
+    HealthService,
+    {
+      provide: PrismaService,
+      useValue: { $queryRaw: (): Promise<unknown[]> => Promise.resolve([]) },
+    },
+  ],
 })
 class SecurityProbeModule {}
 

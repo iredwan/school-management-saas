@@ -23,6 +23,16 @@ export function setTenantContext(
        set_config('app.platform_mode', ${platformMode}, true)`;
 }
 
+/**
+ * Readiness probe: cheap round-trip to the database (`SELECT 1`). Throws when
+ * the connection is unavailable. P2-10.
+ */
+export async function pingDatabase(
+  db: Pick<PrismaClient, "$queryRaw">,
+): Promise<void> {
+  await db.$queryRaw`SELECT 1`;
+}
+
 /** The tenant settings active on the current connection/transaction. */
 export interface ActiveTenantSettings {
   readonly schoolId: string | null;
