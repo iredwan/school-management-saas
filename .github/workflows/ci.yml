@@ -88,6 +88,36 @@ jobs:
       - run: npm run build -w @sms/contracts
       - run: npm test -w backend -- src/database/enums.consistency.spec.ts
 
+  schema-drift:
+    needs: install
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-drift-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # P1-09 (05_Schema §7): applies all migrations to throwaway databases and
+      # fails on any schema drift that is not listed in docs/DATABASE.md.
+      - run: npm run schema:drift -w backend
+        env:
+          SCHEMA_DRIFT_DATABASE_URL: postgresql://postgres:ci-drift-only@localhost:5432/postgres
+
   integration:
     needs: install
     runs-on: ubuntu-latest
@@ -99,7 +129,8 @@ jobs:
           cache: npm
       - run: npm ci
       # Stub: Postgres service + migrations + RLS suite land in P1-07/P1-08;
-      # self-build @sms/contracts first (WF-16).
+      # self-build @sms/contracts first (WF-16). The schema-drift job above
+      # now runs the migrations against a postgres:18 service.
       - run: echo "integration stub — wired in P1-07/P1-08"
 
   build:

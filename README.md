@@ -3,12 +3,14 @@
 Multi-tenant School Management SaaS — **NestJS 12 + Next.js 16 + PostgreSQL 18 (RLS) + Prisma 7.10.1**.
 
 ## Start here
+
 1. Read the six context documents in `docs/` (`01_PRD.md` … `06_Plan.md`).
 2. Business specification (Bengali): `docs/00_Business_Spec_bn.md`.
 3. AI agents: rules are in `AGENTS.md` (Kilo Code; mirrored in `CLAUDE.md` / `.cursorrules`).
 4. Implementation progress and next task: `docs/06_Plan.md` → **Current pointer**.
 
 ## Prerequisites
+
 - **Node.js 24 LTS** (repo pins it: `.nvmrc` = `24`, `engines` + `engine-strict=true`; npm 11 ships with Node 24). Check with `node -v`.
 - **Docker Desktop running** (Windows uses the WSL2 backend; Linux Docker Engine works too). The dev stack is Postgres 18 + Mailpit only — **there is no S3/MinIO service** (ADR-013): uploaded files live on the local disk via `STORAGE_DRIVER=local`.
 - Git.
@@ -79,7 +81,10 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run schema:drift -w backend   # needs local Postgres (creates + drops throwaway DBs)
 ```
+
+**Schema drift gate (CI job `schema-drift`):** applies all migrations to throwaway databases and fails when the database carries a custom object (partial index, CHECK, trigger, function, RLS policy, view) that is not in the allow-list in **`docs/DATABASE.md`**. Locally it uses `SCHEMA_DRIFT_DATABASE_URL` (admin URL with CREATEDB), or falls back to `POSTGRES_USER`/`POSTGRES_PASSWORD` against `localhost:5432` from the root `.env`. Every new custom object must be added to `docs/DATABASE.md` in the same commit as its migration.
 
 **Integration tests (real PostgreSQL):** the suites in `backend/test/integration/` need a database with all migrations applied. Setup runs as its owner role (`DATABASE_URL`); the `sms_app` probes (grants, RLS, `PrismaService`/`forTenant()`/`tenantTransaction()`) connect as the runtime role (`SMS_APP_DATABASE_URL`, same database). Point all three URLs at the `sms_test` database (same credentials as `.env`, database name `sms_test`):
 
@@ -106,13 +111,13 @@ These are not available yet — they land with their plan tasks:
 ## Repository layout
 
 ```
-├── docs/                        # 01_PRD … 06_Plan, ADRs, VERSIONS.lock
+├── docs/                        # 01_PRD … 06_Plan, DATABASE.md (custom-object allow-list), ADRs, VERSIONS.lock
 ├── packages/contracts/          # @sms/contracts — shared Zod contracts (ESM, built to dist/)
 ├── backend/                     # NestJS 12 API, port 4000
 ├── frontend/                    # Next.js 16 App Router, port 3000
 ├── init/00-roles.sh             # local Postgres roles + sms_dev/sms_test databases
 ├── docker-compose.yml           # dev only: postgres + mailpit (no S3 — ADR-013)
-└── .github/workflows/ci.yml     # lint / typecheck / unit / build / audit / secrets (gitleaks)
+└── .github/workflows/ci.yml     # lint / typecheck / unit / schema-drift / build / audit / secrets (gitleaks)
 ```
 
 ## Troubleshooting
@@ -124,8 +129,8 @@ These are not available yet — they land with their plan tasks:
   `EADDRINUSE :4000/:3000`) — another process owns the port.
   - PowerShell: `Get-NetTCPConnection -LocalPort 5432 | Select-Object OwningProcess; Get-Process -Id <pid>`
   - bash: `lsof -i :5432`
-  Stop the conflicting process (or change the conflicting service), then retry. Dev ports:
-  Postgres `5432`, Mailpit `8025`/`1025`, backend `4000`, frontend `3000`.
+    Stop the conflicting process (or change the conflicting service), then retry. Dev ports:
+    Postgres `5432`, Mailpit `8025`/`1025`, backend `4000`, frontend `3000`.
 - **Node version mismatch** — with `engine-strict=true`, `npm ci`/`npm install` fails with an
   `Unsupported engine` / `EBADENGINE` error. Install Node 24 LTS and switch (`nvm use 24`), then
   verify with `node -v` (must be `v24.x` ≥ 24.19.0).

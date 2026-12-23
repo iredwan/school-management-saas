@@ -1,0 +1,162 @@
+# DATABASE — Custom objects allow-list & drift gate
+
+> **Read order:** supporting document (created by **P1-09**; listed in `05_Schema.md` §7 and `04_TRD.md` §10).
+> **Authority:** `05_Schema.md` is the schema contract; this file is the **allow-list** of database
+> objects that Prisma cannot express and that therefore live as hand-written SQL inside the migration
+> files. CI job **`schema-drift`** fails when the database contains a custom object that is not listed here,
+> or when an allow-list entry no longer exists.
+
+## 1. How the drift gate works
+
+```bash
+# Local (uses SCHEMA_DRIFT_DATABASE_URL, or POSTGRES_USER/POSTGRES_PASSWORD against localhost:5432)
+npm run schema:drift -w backend
+```
+
+`backend/scripts/schema-drift.mjs` (CI job `schema-drift`, `.github/workflows/ci.yml`):
+
+1. Creates two **throwaway** databases on the admin connection (`SCHEMA_DRIFT_DATABASE_URL`;
+   the local fallback uses the dev stack's `POSTGRES_*` credentials). Both are dropped in `finally`.
+   On a fresh CI cluster the script also creates the roles `sms_owner` and `sms_app` (`NOLOGIN`)
+   because the P1-05 grants migration references them by name. Production never runs this script.
+2. **Database A** — runs `prisma migrate deploy` (all migrations, from empty).
+3. **Database B** — applies the DDL generated from `schema.prisma` alone
+   (`prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script`).
+4. Runs `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script --exit-code`
+   against Database A. Prisma-modeled objects (tables, columns, enums, foreign keys, plain indexes) must
+   match `schema.prisma`; a non-empty diff is only accepted when every statement references an allow-listed object.
+5. Compares the **custom-object inventory** of Database A minus Database B:
+   extensions, the `app` schema, functions, partial/expression indexes, `CHECK` constraints,
+   `EXCLUDE` constraints, triggers, RLS flags, policies and views. Every object in the difference must
+   appear in the allow-list block below (§4), and every allow-list entry must still exist.
+   An object present in both databases with a different definition (e.g. an index whose columns changed)
+   is reported as drift.
+
+The same run also fails when a schema.prisma-declared object is missing from the migrations, or when the
+allow-list holds a stale entry. When a later task introduces a new custom object (trigger, CHECK, partial
+index, RLS policy, function, view) its migration **must** add the object's key to §4 in the same commit.
+
+## 2. Roles & privileges (documented, verified by integration tests)
+
+| Object / rule | Where | Notes |
+|---|---|---|
+| `sms_owner` (migrations, owns all objects) and `sms_app` (runtime, `NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`) | `init/00-roles.sh` locally (P0-06); provisioned outside migrations elsewhere | Migrations never create roles or set passwords |
+| `REVOKE ALL ON SCHEMA app FROM PUBLIC`, `GRANT USAGE ON SCHEMA public, app TO sms_app` | migration `20261219104019_roles_grants_and_domain_enums` (P1-05) | `sms_app` cannot run DDL (proven in `roles-grants.spec.ts`) |
+| `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sms_app` + sequences + `app` function `EXECUTE` | P1-05 migration | plus `ALTER DEFAULT PRIVILEGES FOR ROLE sms_owner` for future tables/sequences/functions |
+| `REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM sms_app` | migration `20261219124003_audit_idempotency_and_report_exports` (P1-06) | deferred P1-05 revoke; `audit_logs` is append-only |
+| `app.apply_tenant_isolation(regclass)` EXECUTE revoked from PUBLIC and `sms_app` | migration `20261219142913_rls_policies` (P1-07) | migration-only DDL helper; the runtime role can never call it |
+| `app.next_number(uuid, text, text)` EXECUTE revoked from PUBLIC, granted to `sms_app` | migration `20261219094846_schools_and_tenant_models` (P1-04) | invoker-rights so RLS applies |
+| Deferred revokes | `payments` / `payment_allocations` / `student_invoices` → **P10-01**; `exam_results` / `exam_marks` / `result_corrections` → **P11-01** | tables do not exist yet (P1-05 Decisions log) |
+
+Grants are not enumerated in the machine allow-list (they are not catalog objects); the privilege boundary is
+asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
+
+## 3. Custom object groups (explained)
+
+| Group | Count | Introduced by | Purpose |
+|---|---|---|---|
+| Extensions `btree_gist`, `pg_trgm` | 2 | `20261123000000_init_extensions_and_functions` (P1-01) | exclusion constraints, fuzzy search indexes (future tables) |
+| Schema `app` + 7 functions | 8 | P1-01 (`current_school_id`, `current_user_id`, `platform_mode`, `set_updated_at`, `deny_mutation`), P1-04 (`next_number`), P1-07 (`apply_tenant_isolation`) | RLS context readers, timestamp trigger, audit immutability, per-school sequences, RLS helper |
+| `CHECK` constraints | 11 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape |
+| Partial indexes | 4 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions |
+| Triggers | 17 | P1-03/P1-04/P1-06 (`*_set_updated_at`, 16 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
+| RLS flags + policies | 8 tables / 18 policies | P1-07 | `tenant_isolation` + `platform_read` for the 5 standard tenant tables; special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
+
+Deferred custom objects (add them here when their migration lands): `EXCLUDE` constraints and trigram GIN
+indexes (P7/P8/P11), `invoice_balances` view + `payment_unallocated` (P10-01), `app.find_invitation()`
+(P5-04), `app.purge_expired()` (P2-13), `exam_marks_max_check` trigger (P11-01).
+
+## 4. Allow-list (parsed by `backend/scripts/schema-drift.mjs`)
+
+Keys are `kind:schema.object` (`.table.object` for table-bound objects; functions include identity argument
+types). Add a key in the same commit as the migration that creates the object; never list Prisma-managed
+objects (plain indexes, FKs, tables, columns, enums) — those are checked by `prisma migrate diff`.
+
+<!-- schema-drift:allowlist:start -->
+# extensions (P1-01)
+extension:btree_gist
+extension:pg_trgm
+
+# app schema + functions (P1-01, P1-04, P1-07)
+schema:app
+function:app.current_school_id()
+function:app.current_user_id()
+function:app.platform_mode()
+function:app.set_updated_at()
+function:app.deny_mutation()
+function:app.next_number(uuid,text,text)
+function:app.apply_tenant_isolation(regclass)
+
+# partial indexes (P1-03, P1-04)
+index:public.users_platform_role_idx
+index:public.auth_sessions_user_active_idx
+index:public.email_verification_otps_user_active_key
+index:public.user_invitations_school_email_pending_key
+
+# CHECK constraints (P1-03)
+check:public.users.users_email_lower_check
+check:public.users.users_name_length_check
+check:public.users.users_locale_check
+check:public.oauth_accounts.oauth_accounts_provider_check
+# CHECK constraints (P1-04)
+check:public.schools.schools_name_length_check
+check:public.schools.schools_slug_format_check
+check:public.schools.schools_locale_check
+check:public.school_settings.school_settings_attendance_edit_window_check
+check:public.user_invitations.user_invitations_email_lower_check
+# CHECK constraints (P1-06)
+check:public.audit_logs.audit_logs_action_format_check
+check:public.audit_logs.audit_logs_summary_object_check
+
+# updated_at triggers (P1-03)
+trigger:public.users.users_set_updated_at
+trigger:public.password_credentials.password_credentials_set_updated_at
+trigger:public.oauth_accounts.oauth_accounts_set_updated_at
+trigger:public.auth_sessions.auth_sessions_set_updated_at
+trigger:public.email_verification_otps.email_verification_otps_set_updated_at
+trigger:public.password_reset_tokens.password_reset_tokens_set_updated_at
+trigger:public.oauth_flow_states.oauth_flow_states_set_updated_at
+trigger:public.user_totp_credentials.user_totp_credentials_set_updated_at
+trigger:public.user_recovery_codes.user_recovery_codes_set_updated_at
+# updated_at triggers (P1-04)
+trigger:public.schools.schools_set_updated_at
+trigger:public.school_settings.school_settings_set_updated_at
+trigger:public.school_memberships.school_memberships_set_updated_at
+trigger:public.user_invitations.user_invitations_set_updated_at
+trigger:public.number_sequences.number_sequences_set_updated_at
+# audit immutability + updated_at triggers (P1-06)
+trigger:public.audit_logs.audit_logs_deny_mutation
+trigger:public.idempotency_keys.idempotency_keys_set_updated_at
+trigger:public.report_exports.report_exports_set_updated_at
+
+# RLS flags: RLS enabled + forced (P1-07)
+rls:public.school_settings
+rls:public.user_invitations
+rls:public.number_sequences
+rls:public.idempotency_keys
+rls:public.report_exports
+rls:public.schools
+rls:public.school_memberships
+rls:public.audit_logs
+
+# RLS policies — standard §2.2 set (P1-07)
+policy:public.school_settings.tenant_isolation
+policy:public.school_settings.platform_read
+policy:public.user_invitations.tenant_isolation
+policy:public.user_invitations.platform_read
+policy:public.number_sequences.tenant_isolation
+policy:public.number_sequences.platform_read
+policy:public.idempotency_keys.tenant_isolation
+policy:public.idempotency_keys.platform_read
+policy:public.report_exports.tenant_isolation
+policy:public.report_exports.platform_read
+# RLS policies — special §2.3 sets (P1-07)
+policy:public.schools.tenant_isolation
+policy:public.schools.tenant_insert
+policy:public.schools.tenant_update
+policy:public.school_memberships.tenant_isolation
+policy:public.school_memberships.platform_read
+policy:public.school_memberships.platform_write
+policy:public.audit_logs.audit_logs_select
+policy:public.audit_logs.audit_logs_insert
+<!-- schema-drift:allowlist:end -->
