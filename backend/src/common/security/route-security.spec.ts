@@ -4,6 +4,7 @@ import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../app.module.js";
 import { TEST_ENV } from "../../config/test-config.js";
+import { Authenticated } from "../decorators/authenticated.decorator.js";
 import { Public } from "../decorators/public.decorator.js";
 import { RequirePermission } from "../decorators/require-permission.decorator.js";
 import { describeRoutes, findUnprotectedRoutes } from "./route-security.js";
@@ -28,6 +29,10 @@ class FakeController {
   @Get("guarded")
   guarded(): void {}
 
+  @Authenticated()
+  @Get("session-only")
+  sessionOnly(): void {}
+
   notARoute(): void {}
 }
 
@@ -46,7 +51,7 @@ describe("P2-12: route-security metadata", () => {
     expect(unprotected[0]?.controller).toBe("FakeController");
   });
 
-  it("accepts @Public() and @RequirePermission() routes", () => {
+  it("accepts @Public(), @Authenticated() and @RequirePermission() routes", () => {
     const routes = describeRoutes([{ metatype: FakeController }]).filter(
       (route) => route.handler !== "leak",
     );
@@ -87,8 +92,18 @@ describe("P2-12: application route inventory", () => {
     expect(paths).toContain("GET /health/ready");
   });
 
-  it("every route is @Public() or requires a permission", () => {
+  it("every route is @Public(), @Authenticated() or requires a permission", () => {
     expect(findUnprotectedRoutes(routes)).toEqual([]);
+  });
+
+  it("includes the CSRF bootstrap route as public", () => {
+    const csrf = routes.find(
+      (route) =>
+        route.controller === "AuthController" &&
+        route.path.endsWith("/auth/csrf"),
+    );
+    expect(csrf?.isPublic).toBe(true);
+    expect(csrf?.method).toBe("GET");
   });
 
   it("marks the health probes as public infrastructure routes", () => {

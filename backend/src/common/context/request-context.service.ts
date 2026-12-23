@@ -3,10 +3,13 @@ import type { Role } from "@sms/contracts";
 import { ClsService } from "nestjs-cls";
 import type { TenantCtx } from "../../database/tenant-context.js";
 import {
+  CTX_EMAIL_VERIFIED,
   CTX_IP,
   CTX_PLATFORM_MODE,
+  CTX_PLATFORM_ROLE,
   CTX_REQUEST_ID,
   CTX_ROLE,
+  CTX_SESSION_ID,
   CTX_SCHOOL_ID,
   CTX_USER_ID,
 } from "./context.constants.js";
@@ -60,6 +63,28 @@ export class RequestContextService {
 
   get ip(): string | undefined {
     return this.cls.get<string>(CTX_IP);
+  }
+
+  get sessionId(): string | undefined {
+    return this.cls.get<string>(CTX_SESSION_ID);
+  }
+
+  get emailVerified(): boolean {
+    return this.cls.get<boolean>(CTX_EMAIL_VERIFIED) === true;
+  }
+
+  get platformRole(): "none" | "super_admin" | undefined {
+    return this.cls.get<"none" | "super_admin">(CTX_PLATFORM_ROLE);
+  }
+
+  setSession(input: {
+    readonly sessionId: string;
+    readonly emailVerified: boolean;
+    readonly platformRole: "none" | "super_admin";
+  }): void {
+    this.cls.set(CTX_SESSION_ID, input.sessionId);
+    this.cls.set(CTX_EMAIL_VERIFIED, input.emailVerified);
+    this.cls.set(CTX_PLATFORM_ROLE, input.platformRole);
   }
 
   setUser(input: RequestUserInput): void {

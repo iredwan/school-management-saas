@@ -10,6 +10,11 @@ import { AppConfigModule } from "./config/config.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { HealthService } from "./health/health.service.js";
+import { AuthModule } from "./modules/auth/auth.module.js";
+import { CsrfGuard } from "./modules/auth/guards/csrf.guard.js";
+import { PermissionGuard } from "./modules/auth/guards/permission.guard.js";
+import { SessionGuard } from "./modules/auth/guards/session.guard.js";
+import { VerifiedEmailGuard } from "./modules/auth/guards/verified-email.guard.js";
 import { MailModule } from "./modules/mail/mail.module.js";
 import { SchedulerModule } from "./scheduler/scheduler.module.js";
 
@@ -23,11 +28,18 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     IdempotencyModule,
     AuditModule,
     MailModule,
+    AuthModule,
     SchedulerModule,
   ],
   controllers: [HealthController],
   providers: [
     HealthService,
+    // Pipeline order (TRD §3.3): session -> CSRF -> verified email ->
+    // permission -> throttler.
+    { provide: APP_GUARD, useClass: SessionGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: VerifiedEmailGuard },
+    { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })

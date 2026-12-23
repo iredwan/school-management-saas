@@ -1,5 +1,6 @@
 import { RequestMethod } from "@nestjs/common";
 import { METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants";
+import { AUTHENTICATED_KEY } from "../decorators/authenticated.decorator.js";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.js";
 import { PERMISSION_KEY } from "../decorators/require-permission.decorator.js";
 
@@ -9,6 +10,7 @@ export interface RouteDescriptor {
   readonly method: string;
   readonly path: string;
   readonly isPublic: boolean;
+  readonly authenticated: boolean;
   readonly permission?: string;
 }
 
@@ -75,6 +77,10 @@ export function describeRoutes(
         number | undefined;
       const isPublic =
         classPublic || Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true;
+      const authenticated =
+        isPublic ||
+        Reflect.getMetadata(AUTHENTICATED_KEY, handler) === true ||
+        Reflect.getMetadata(AUTHENTICATED_KEY, metatype) === true;
       const permission =
         (Reflect.getMetadata(PERMISSION_KEY, handler) as string | undefined) ??
         classPermission;
@@ -90,6 +96,7 @@ export function describeRoutes(
                 : (RequestMethod[methodMetadata] ?? "ALL"),
             path: joinPath(controllerPath, handlerPath),
             isPublic,
+            authenticated,
             ...(permission === undefined ? {} : { permission }),
           });
         }
@@ -100,10 +107,12 @@ export function describeRoutes(
 }
 
 /**
- * A route is protected when it is `@Public()` or declares a permission key.
- * (Global Session/Tenant/Permission guards — P3-06/P5-02 — enforce the
- * declared permission at runtime; any non-public route without a permission
- * key would otherwise be unreachable-but-unguarded and is a security bug.)
+ * A route is protected when it is `@Public()`, is `@Authenticated()`
+ * (session required, no school permission key), or declares a permission key
+ * (`@RequirePermission`). The global guards enforce these at runtime
+ * (P3-06: Session/Csrf/VerifiedEmail/Permission; P5-02 extends with
+ * TenantGuard); any other route would be reachable without security metadata
+ * and fails this gate.
  */
 export function findUnprotectedRoutes(
   routes: readonly RouteDescriptor[],
@@ -111,6 +120,7 @@ export function findUnprotectedRoutes(
   return routes.filter(
     (route) =>
       !route.isPublic &&
+      !route.authenticated &&
       (route.permission === undefined || route.permission.trim() === ""),
   );
 }
