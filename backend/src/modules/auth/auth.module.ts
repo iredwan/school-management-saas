@@ -1,7 +1,9 @@
 import { Module } from "@nestjs/common";
+import { AuditModule } from "../../common/audit/audit.module.js";
 import { DatabaseModule } from "../../database/database.module.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthRepository } from "./auth.repository.js";
+import { AuthService } from "./auth.service.js";
 import { OtpService } from "./otp/otp.service.js";
 import { PasswordService } from "./password/password.service.js";
 import { SessionService } from "./session/session.service.js";
@@ -11,9 +13,21 @@ import { SessionService } from "./session/session.service.js";
  * repository. Guards are bound in AppModule (APP_GUARD) in pipeline order.
  */
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AuditModule],
   controllers: [AuthController],
-  providers: [AuthRepository, PasswordService, OtpService, SessionService],
-  exports: [AuthRepository, PasswordService, OtpService, SessionService],
+  providers: [
+    AuthRepository,
+    PasswordService,
+    OtpService,
+    SessionService,
+    AuthService,
+  ],
+  exports: [
+    AuthRepository,
+    PasswordService,
+    OtpService,
+    SessionService,
+    AuthService,
+  ],
 })
 export class AuthModule {}

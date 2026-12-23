@@ -18,6 +18,16 @@ import { PrismaService } from "../../database/prisma.service.js";
 export class AuthRepository {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
 
+  // --- users / credentials ------------------------------------------------
+
+  findUserByEmail(email: string): Promise<User | null> {
+    return this.db.user.findUnique({ where: { email } });
+  }
+
+  findUserById(id: string): Promise<User | null> {
+    return this.db.user.findUnique({ where: { id } });
+  }
+
   // --- email_verification_otps --------------------------------------------
 
   findActiveOtp(userId: string): Promise<EmailVerificationOtp | null> {

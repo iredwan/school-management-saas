@@ -28,6 +28,14 @@ export function constantTimeEqual(
   return timingSafeEqual(expected, candidate);
 }
 
+export interface PreparedOtp {
+  readonly code: string;
+  readonly codeHmac: Buffer;
+  readonly expiresAt: Date;
+  readonly maxAttempts: number;
+  readonly sentAt: Date;
+}
+
 export interface IssuedOtp {
   /** Plaintext code — only kept in memory to render the email. */
   readonly code: string;
@@ -68,20 +76,39 @@ export class OtpService {
    * the returned plaintext code by email and must never log or persist it.
    */
   async issue(userId: string): Promise<IssuedOtp> {
-    const now = new Date();
-    const code = generateOtpCode();
-    const expiresAt = new Date(
-      now.getTime() + this.config.OTP_TTL_MINUTES * 60_000,
-    );
-    await this.repo.invalidateActiveOtps(userId, now);
+    const prepared = this.prepare(userId);
+    await this.repo.invalidateActiveOtps(userId, prepared.sentAt);
     await this.repo.createOtp({
       userId,
+      codeHmac: prepared.codeHmac,
+      expiresAt: prepared.expiresAt,
+      maxAttempts: prepared.maxAttempts,
+      sentAt: prepared.sentAt,
+    });
+    return {
+      code: prepared.code,
+      expiresAt: prepared.expiresAt,
+      sentAt: prepared.sentAt,
+    };
+  }
+
+  /**
+   * Pure preparation (no database write) for callers that must insert the
+   * OTP row inside their own transaction (e.g. the sign-up transaction).
+   */
+  prepare(userId: string): PreparedOtp {
+    const sentAt = new Date();
+    const code = generateOtpCode();
+    const expiresAt = new Date(
+      sentAt.getTime() + this.config.OTP_TTL_MINUTES * 60_000,
+    );
+    return {
+      code,
       codeHmac: this.hmac(userId, code),
       expiresAt,
       maxAttempts: this.config.OTP_MAX_ATTEMPTS,
-      sentAt: now,
-    });
-    return { code, expiresAt, sentAt: now };
+      sentAt,
+    };
   }
 
   /**
