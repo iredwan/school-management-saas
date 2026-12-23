@@ -8,8 +8,11 @@ import {
   type LoginInput,
   type MembershipRole,
   type ResetPasswordInput,
+  type ChangePasswordInput,
   type RegisterInput,
   type ResendVerificationInput,
+  type RevokeOthersResult,
+  type SessionInfo,
   type VerifyEmailInput,
 } from "@sms/contracts";
 import { APP_CONFIG, type AppConfig } from "../../config/env.schema.js";
@@ -750,6 +753,115 @@ export class AuthService {
       sid: created.token,
       maxAgeMs: created.maxAgeMs,
     };
+  }
+
+  /** `GET /auth/sessions` (P3-12): active sessions of the current user. */
+  async listSessions(
+    userId: string,
+    currentSessionId: string,
+  ): Promise<SessionInfo[]> {
+    const rows = await this.sessions.listActiveSessions(userId);
+    return rows.map((row) =>
+      this.sessions.toSessionInfo(row, currentSessionId),
+    );
+  }
+
+  /** `DELETE /auth/sessions/:id` (P3-12): revoke one own session. */
+  async revokeOwnSession(
+    userId: string,
+    sessionId: string,
+  ): Promise<AuthStatus> {
+    const target = await this.sessions.findSessionForUser(sessionId, userId);
+    if (target === null) throw new AppError("NOT_FOUND");
+    await this.sessions.revokeSession(sessionId, "user_revoked");
+    await this.recordAudit({
+      action: "auth.session_revoked",
+      actorUserId: userId,
+      targetType: "session",
+      targetId: sessionId,
+    });
+    return { status: "revoked" };
+  }
+
+  /** `DELETE /auth/sessions` (P3-12): revoke all other sessions. */
+  async revokeOtherSessions(
+    userId: string,
+    currentSessionId: string,
+  ): Promise<RevokeOthersResult> {
+    const revoked = await this.sessions.revokeAllForUser(
+      userId,
+      "user_revoked_others",
+      currentSessionId,
+    );
+    await this.recordAudit({
+      action: "auth.sessions_revoked_others",
+      actorUserId: userId,
+      summary: { revoked },
+    });
+    return { revoked };
+  }
+
+  /**
+   * `POST /auth/password` (P3-12): requires the current password, enforces
+   * the policy, rehashes, marks the current session re-authenticated,
+   * revokes every other session and sends the notification email.
+   */
+  async changePassword(
+    userId: string,
+    currentSessionId: string,
+    input: ChangePasswordInput,
+  ): Promise<AuthStatus> {
+    const user = await this.repo.findUserById(userId);
+    if (user === null) throw new AppError("UNAUTHENTICATED");
+    const credential = await this.repo.findPasswordCredential(userId);
+    if (credential === null) {
+      throw new AppError(
+        "FORBIDDEN",
+        "Password change is not available for this account.",
+      );
+    }
+    const currentOk = await this.passwords.verify(
+      credential.passwordHash,
+      input.currentPassword,
+    );
+    if (!currentOk) {
+      throw new AppError("VALIDATION_ERROR", "Current password is incorrect.", {
+        fieldErrors: { currentPassword: "Current password is incorrect." },
+      });
+    }
+    this.passwords.assertPolicy(input.newPassword, { email: user.email });
+    if (input.newPassword === input.currentPassword) {
+      throw new AppError("VALIDATION_ERROR", "Password policy not met.", {
+        fieldErrors: {
+          newPassword:
+            "New password must be different from the current password.",
+        },
+      });
+    }
+    const newHash = await this.passwords.hash(input.newPassword);
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      await tx.passwordCredential.update({
+        where: { userId },
+        data: { passwordHash: newHash, passwordChangedAt: now },
+      });
+      await tx.authSession.update({
+        where: { id: currentSessionId },
+        data: { reauthAt: now },
+      });
+      await tx.authSession.updateMany({
+        where: { userId, revokedAt: null, id: { not: currentSessionId } },
+        data: { revokedAt: now, revokedReason: "password_change" },
+      });
+    });
+    await this.mail.sendPasswordChanged(user.email, toMailLocale(user.locale), {
+      name: user.name,
+    });
+    await this.recordAudit({
+      action: "auth.password_changed",
+      actorUserId: userId,
+    });
+    return { status: "ok" };
   }
 }
 

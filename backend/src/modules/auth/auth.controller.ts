@@ -1,15 +1,18 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
+  Param,
   Post,
   Query,
   Req,
   Res,
 } from "@nestjs/common";
 import {
+  ChangePasswordSchema,
   ForgotPasswordSchema,
   LoginSchema,
   RegisterSchema,
@@ -18,10 +21,13 @@ import {
   VerifyEmailSchema,
   type AuthMe,
   type AuthStatus,
+  type ChangePasswordInput,
   type CsrfToken,
   type ForgotPasswordInput,
   type LoginInput,
   type ResetPasswordInput,
+  type RevokeOthersResult,
+  type SessionInfo,
   type RegisterInput,
   type ResendVerificationInput,
   type VerifyEmailInput,
@@ -218,6 +224,57 @@ export class AuthController {
       });
     }
     res.redirect(302, result.redirectUrl);
+  }
+  /** Lists the current user's active sessions (P3-12). */
+  @Authenticated()
+  @AllowUnverified()
+  @Get("sessions")
+  async listSessions(@Req() req: Request): Promise<{ items: SessionInfo[] }> {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+    const items = await this.auth.listSessions(auth.user.id, auth.session.id);
+    return { items };
+  }
+
+  /** Revokes all of the current user's other sessions (P3-12). */
+  @Authenticated()
+  @AllowUnverified()
+  @Delete("sessions")
+  async revokeOtherSessions(@Req() req: Request): Promise<RevokeOthersResult> {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+    return this.auth.revokeOtherSessions(auth.user.id, auth.session.id);
+  }
+
+  /** Revokes one own session (404 for unknown/foreign ids; P3-12). */
+  @Authenticated()
+  @AllowUnverified()
+  @Delete("sessions/:id")
+  async revokeSession(
+    @Param("id") sessionId: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthStatus> {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+    const result = await this.auth.revokeOwnSession(auth.user.id, sessionId);
+    if (sessionId === auth.session.id) {
+      clearSessionCookie(res, this.config);
+    }
+    return result;
+  }
+
+  /** Changes the password (current password required; other sessions revoked; P3-12). */
+  @Authenticated()
+  @Post("password")
+  @HttpCode(200)
+  changePassword(
+    @Body({ schema: ChangePasswordSchema }) body: ChangePasswordInput,
+    @Req() req: Request,
+  ): Promise<AuthStatus> {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+    return this.auth.changePassword(auth.user.id, auth.session.id, body);
   }
 }
 
