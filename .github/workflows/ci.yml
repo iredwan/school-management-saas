@@ -285,7 +285,7 @@ jobs:
           API_BASE_URL: http://localhost:4000
           CORS_ALLOWED_ORIGINS: http://localhost:3000
           TRUST_PROXY: 0
-          SESSION_SECRET: «FREEPI_SECRET:SECRET_969»
+          SESSION_SECRET: e2e-session-secret-0123456789abcdef
           SESSION_ABSOLUTE_TTL_HOURS: 12
           SESSION_IDLE_TTL_MINUTES: 60
           COOKIE_SAME_SITE: lax
@@ -297,13 +297,13 @@ jobs:
           OTP_TTL_MINUTES: 10
           OTP_MAX_ATTEMPTS: 5
           OTP_RESEND_COOLDOWN_SECONDS: 60
-          OTP_HMAC_SECRET: «FREEPI_SECRET:SECRET_970»
+          OTP_HMAC_SECRET: e2e-otp-hmac-secret-0123456789abcdef
           PASSWORD_RESET_TTL_MINUTES: 30
           STORAGE_DRIVER: local
           STORAGE_LOCAL_DIR: /tmp/sms-storage-private
           UPLOAD_MAX_BYTES: 5242880
           UPLOAD_MAX_PIXELS: 25000000
-          CURSOR_HMAC_SECRET: «FREEPI_SECRET:SECRET_971»
+          CURSOR_HMAC_SECRET: e2e-cursor-hmac-secret-0123456789abcdef
           LOG_LEVEL: warn
         run: |
           mkdir -p /tmp/sms-storage-private
