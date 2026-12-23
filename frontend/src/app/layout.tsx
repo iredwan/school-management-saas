@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { THEME_COOKIE, parseThemePreference } from "@/lib/theme";
+import { Providers } from "@/lib/providers";
 import "../styles/tokens.css";
 
 const inter = Inter({
@@ -31,6 +32,7 @@ export default async function RootLayout({
   const themePreference = parseThemePreference(
     cookieStore.get(THEME_COOKIE)?.value,
   );
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const locale = await getLocale();
   const messages = await getMessages();
 
@@ -45,9 +47,9 @@ export default async function RootLayout({
         {/* Render-blocking on purpose: resolves `system` before first paint
             (next/script's beforeInteractive loads asynchronously and can flash). */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script src="/theme-init.js" />
+        <script src="/theme-init.js" nonce={nonce} />
         <NextIntlClientProvider locale={locale} messages={messages}>
-          {children}
+          <Providers>{children}</Providers>
         </NextIntlClientProvider>
       </body>
     </html>
