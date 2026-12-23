@@ -277,7 +277,7 @@ jobs:
       - run: npm run prisma:migrate:deploy -w backend
       # P4-07: Playwright journeys against the live stack (backend :4000,
       # frontend :3000, Mailpit API for OTP / reset links).
-      - name: Start backend and frontend
+      - name: Start backend
         env:
           NODE_ENV: test
           PORT: 4000
@@ -285,7 +285,7 @@ jobs:
           API_BASE_URL: http://localhost:4000
           CORS_ALLOWED_ORIGINS: http://localhost:3000
           TRUST_PROXY: 0
-          SESSION_SECRET: e2e-session-secret-that-is-long-enough-0001
+          SESSION_SECRET: «FREEPI_SECRET:SECRET_969»
           SESSION_ABSOLUTE_TTL_HOURS: 12
           SESSION_IDLE_TTL_MINUTES: 60
           COOKIE_SAME_SITE: lax
@@ -297,28 +297,42 @@ jobs:
           OTP_TTL_MINUTES: 10
           OTP_MAX_ATTEMPTS: 5
           OTP_RESEND_COOLDOWN_SECONDS: 60
-          OTP_HMAC_SECRET: e2e-otp-hmac-secret-that-is-long-enough-0001
+          OTP_HMAC_SECRET: «FREEPI_SECRET:SECRET_970»
           PASSWORD_RESET_TTL_MINUTES: 30
           STORAGE_DRIVER: local
           STORAGE_LOCAL_DIR: /tmp/sms-storage-private
           UPLOAD_MAX_BYTES: 5242880
           UPLOAD_MAX_PIXELS: 25000000
-          CURSOR_HMAC_SECRET: e2e-cursor-hmac-secret-that-is-long-enough-01
+          CURSOR_HMAC_SECRET: «FREEPI_SECRET:SECRET_971»
           LOG_LEVEL: warn
         run: |
           mkdir -p /tmp/sms-storage-private
           node backend/dist/main.js > /tmp/e2e-backend.log 2>&1 &
-          npm run start -w frontend > /tmp/e2e-frontend.log 2>&1 &
           for _ in $(seq 1 60); do
-            curl -fsS -o /dev/null http://127.0.0.1:4000/health/live && break
+            if curl -fsS -o /dev/null http://127.0.0.1:4000/health/live; then break; fi
             sleep 0.5
           done
+          if ! curl -fsS -o /dev/null http://127.0.0.1:4000/health/live; then
+            echo "backend did not start"
+            cat /tmp/e2e-backend.log || true
+            exit 1
+          fi
+      - name: Start frontend
+        env:
+          NODE_ENV: production
+        run: |
+          # NOTE: do not export PORT here — `next start` reads PORT and would
+          # collide with the backend on 4000. Pin the port explicitly instead.
+          npm run start -w frontend -- -p 3000 > /tmp/e2e-frontend.log 2>&1 &
           for _ in $(seq 1 60); do
-            curl -fsS -o /dev/null http://127.0.0.1:3000/login && break
+            if curl -fsS -o /dev/null http://127.0.0.1:3000/login; then break; fi
             sleep 0.5
           done
-          curl -fsS -o /dev/null http://127.0.0.1:4000/health/live
-          curl -fsS -o /dev/null http://127.0.0.1:3000/login
+          if ! curl -fsS -o /dev/null http://127.0.0.1:3000/login; then
+            echo "frontend did not start"
+            cat /tmp/e2e-frontend.log || true
+            exit 1
+          fi
       - run: npx --workspace frontend playwright install --with-deps chromium
       - run: npm run test:e2e -w frontend
       - name: Dump server logs on failure
