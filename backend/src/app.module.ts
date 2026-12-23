@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { RequestContextModule } from "./common/context/context.module.js";
+import { IdempotencyModule } from "./common/idempotency/idempotency.module.js";
 import { AppThrottlerModule } from "./common/throttle/throttle.module.js";
 import { AppThrottlerGuard } from "./common/throttle/throttler.guard.js";
 import { AppLoggingModule } from "./common/logging/logging.module.js";
@@ -16,6 +17,7 @@ import { HealthService } from "./health/health.service.js";
     RequestContextModule,
     AppThrottlerModule,
     DatabaseModule,
+    IdempotencyModule,
   ],
   controllers: [HealthController],
   providers: [

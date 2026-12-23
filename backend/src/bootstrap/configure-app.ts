@@ -1,9 +1,10 @@
-import type { INestApplication } from "@nestjs/common";
+import type { INestApplication, NestInterceptor, Type } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import cookieParser from "cookie-parser";
 import { json, urlencoded } from "express";
 import helmet from "helmet";
 import { AllExceptionsFilter } from "../common/errors/all-exceptions.filter.js";
+import { IdempotencyInterceptor } from "../common/idempotency/idempotency.interceptor.js";
 import { ResponseEnvelopeInterceptor } from "../common/http/response-envelope.interceptor.js";
 import { createValidationPipe } from "../common/validation/validation.js";
 import type { AppConfig } from "../config/env.schema.js";
@@ -59,7 +60,27 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
   // the global exception filter that renders the error envelope.
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new AllExceptionsFilter());
-  app.useGlobalInterceptors(
+
+  // Interceptor order matters: the envelope is outermost so a replayed
+  // idempotent result is still wrapped with the CURRENT request id; the
+  // idempotency interceptor runs inside it. Modules that are not loaded
+  // (unit test apps without the database layer) simply contribute nothing.
+  const interceptors: NestInterceptor[] = [
     new ResponseEnvelopeInterceptor(app.get(Reflector)),
-  );
+  ];
+  const idempotency = providerIfPresent(app, IdempotencyInterceptor);
+  if (idempotency !== undefined) interceptors.push(idempotency);
+  app.useGlobalInterceptors(...interceptors);
+}
+
+/** Resolves a provider without failing when its module is not loaded. */
+function providerIfPresent<T>(
+  app: INestApplication,
+  token: Type<T>,
+): T | undefined {
+  try {
+    return app.get<T>(token, { strict: false });
+  } catch {
+    return undefined;
+  }
 }
