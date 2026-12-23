@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P4-03` · **Last completed:** `P4-02` · **Updated:** 2026-12-23
+**Next task:** `P4-04` · **Last completed:** `P4-03` · **Updated:** 2026-12-23
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -193,6 +193,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-19 | WF-23 | cf36345 | CI audit-gate fix: root `overrides` pins `cross-spawn@7.1.2` (critical Windows command/argument-injection advisories, vulnerable 7.0.0–7.1.0; transitive via `eslint` + `@prisma/dev` → `foreground-child`); lock diff touches only `cross-spawn` (linux optional bindings intact); `npm ls cross-spawn` → single 7.1.2 (deduped/overridden); `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities; `npm audit signatures` → 174 verified attestations, exit 0; publish age 20 days ✓ WF-07. Bookkeeping: this row had been inserted into the P11 task list by 3f17021 and was moved here (review fix) |
 | 2026-12-23 | P4-01 | 648b41c | `tokens.css` (light/dark semantic tokens, data-viz, z-index, motion, type scale with bn line-height 1.15, print/forced-colors/reduced-motion), `next/font` Inter + Noto Sans Bengali, `sms_theme` cookie SSR `data-theme`, render-blocking `public/theme-init.js` no-flash resolver, `lib/theme.ts`, frontend vitest setup + 15 unit tests (contrast pairs WCAG AA + theme resolver). Verify: lint/typecheck/build 0; frontend 15/15, backend suite green; served HTML shows data-theme per cookie + built CSS carries the dark block |
 | 2026-12-23 | P4-02 | aaa4991 | Frontend test deps installed (exact versions, WF-07 14-day rule; lock regenerated in the WF-21 Linux container, local `npm ci` sync): radix-ui, cva, clsx, tailwind-merge, lucide-react, sonner, next-intl, @tanstack/react-query, react-hook-form, @hookform/resolvers, nuqs, date-fns, zod, plus @testing-library/react, @testing-library/user-event, @vitejs/plugin-react, jsdom, msw 2.x, axe-core, @playwright/test, @axe-core/playwright. Batch 1 primitives `src/components/ui/{button,label,form-field,text-field,password-field,checkbox,select,alert}.tsx` (states enforced via native aria attributes; tokens only, no raw hex); `lib/utils.ts` (cn). Verify: `ui-primitives.test.tsx` 16 tests (variants, loading/aria-busy/no double submit, label+hint+error aria wiring, password show/hide + strength hint, checkbox checked/indeterminate, Select open/empty/disabled/invalid, Alert roles, axe-core zero serious/critical in a composed form); frontend 31/31; lint/typecheck 0 |
+| 2026-12-23 | P4-03 | 4c6c436 | Batch 2 primitives `ui/{dialog,toast,skeleton,empty-state,error-state,tabs,status-badge,avatar}.tsx`: Radix Dialog wrapper (focus trap, Esc, scroll lock, focus restore, aria-labelledby/describedby) + ConfirmDialog (destructive default-focus on Cancel, loading); sonner Toaster (theme synced from `data-theme` via useSyncExternalStore, 5 s / error 8 s durations); Skeleton (text/row/card/circle, motion-safe shimmer); EmptyState; ErrorState (Retry + copyable requestId); Tabs (roving tabindex); StatusBadge (icon + label, never colour-only); Avatar (initials fallback on missing/failed image). Verify: `ui-batch2.test.tsx` 11 tests incl. focus-trap cycling, Esc close + focus restore, destructive Cancel default focus, toast live region, tabs arrow-key nav, avatar error fallback, axe zero serious/critical; frontend 42/42; lint/typecheck 0 |
 
 ---
 
@@ -261,7 +262,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 ## P4 — Frontend foundation & auth UI
 - [x] **P4-01** `tokens.css` + theme cookie/no-flash script + fonts (`next/font`) per UI Spec. *Verify:* light/dark render; contrast unit test of token pairs. — ✅ 2026-12-23 648b41c
 - [x] **P4-02** `ui/` primitives batch 1: Button, TextField, PasswordField, Checkbox, Select, Label, FormField, Alert. *Verify:* Storybook-less component tests for all states + axe. — ✅ 2026-12-23 aaa4991
-- [ ] **P4-03** `ui/` batch 2: Dialog/ConfirmDialog, Toast (sonner), Skeleton, EmptyState, ErrorState, Tabs, StatusBadge, Avatar. *Verify:* focus-trap and Esc tests.
+- [x] **P4-03** `ui/` batch 2: Dialog/ConfirmDialog, Toast (sonner), Skeleton, EmptyState, ErrorState, Tabs, StatusBadge, Avatar. *Verify:* focus-trap and Esc tests. — ✅ 2026-12-23 4c6c436
 - [ ] **P4-04** i18n setup (`next-intl`, `bn` default, `en`), message-key lint (no literals). *Verify:* switching locale updates UI; missing key fails test.
 - [ ] **P4-05** API client (CSRF, idempotency reuse, envelope, `ApiError`, global mapping) + `['me']` query + route `proxy.ts` guard. *Verify:* MSW tests for each mapping row in AppFlow §1.3.
 - [ ] **P4-06** App shell: Topbar, Sidebar (permission-aware), school switcher, theme toggle, skip link, idle-timeout modal. *Verify:* keyboard nav test; mobile drawer.
