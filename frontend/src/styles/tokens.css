@@ -1,1 +1,249 @@
 @import "tailwindcss";
+
+/* 03_UI_Spec.md §1–§5 — the ONLY place raw colour hex values live.
+   Components consume the semantic tokens through Tailwind utilities
+   (bg-bg, text-text-muted, bg-primary-subtle, rounded-lg, ...). */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --surface: #f8fafc;
+  --surface-2: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #7c8ca1;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --text-subtle: #5b6b80;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --primary-subtle: #dbeafe;
+  --on-primary: #ffffff;
+  --success: #15803d;
+  --success-subtle: #dcfce7;
+  --warning: #b45309;
+  --warning-subtle: #fef3c7;
+  --danger: #b91c1c;
+  --danger-subtle: #fee2e2;
+  --info: #0369a1;
+  --info-subtle: #e0f2fe;
+  --focus: #2563eb;
+  --overlay: rgb(15 23 42 / 0.5);
+
+  /* §1.3 data-viz categorical (max 6 series) */
+  --data-1: #1d4ed8;
+  --data-2: #0f766e;
+  --data-3: #b45309;
+  --data-4: #7e22ce;
+  --data-5: #be123c;
+  --data-6: #475569;
+
+  /* §4 elevation: dark theme replaces shadows with a border + lighter surface */
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg:
+    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* §4 z-index scale */
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-overlay: 30;
+  --z-dialog: 40;
+  --z-toast: 50;
+
+  /* §4 motion */
+  --duration-fast: 120ms;
+  --duration-open: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* §3 line-height multiplier (Bengali adjusts to 1.15) */
+  --line-height-scale: 1;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0b1220;
+  --surface: #111a2e;
+  --surface-2: #17233b;
+  --border: #243049;
+  --border-strong: #64748b;
+  --text: #e5eaf3;
+  --text-muted: #a3b1c6;
+  --text-subtle: #8190a7;
+  --primary: #60a5fa;
+  --primary-hover: #93c5fd;
+  --primary-subtle: #16294f;
+  --on-primary: #0b1220;
+  --success: #4ade80;
+  --success-subtle: #0f2a1b;
+  --warning: #fbbf24;
+  --warning-subtle: #33260a;
+  --danger: #f87171;
+  --danger-subtle: #3a1414;
+  --info: #38bdf8;
+  --info-subtle: #0c2a3d;
+  --focus: #93c5fd;
+  --overlay: rgb(2 6 23 / 0.7);
+
+  --data-1: #60a5fa;
+  --data-2: #2dd4bf;
+  --data-3: #fbbf24;
+  --data-4: #c084fc;
+  --data-5: #fb7185;
+  --data-6: #94a3b8;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-focus: var(--focus);
+  --color-overlay: var(--overlay);
+
+  --color-data-1: var(--data-1);
+  --color-data-2: var(--data-2);
+  --color-data-3: var(--data-3);
+  --color-data-4: var(--data-4);
+  --color-data-5: var(--data-5);
+  --color-data-6: var(--data-6);
+
+  --font-sans:
+    var(--font-inter), var(--font-noto-bengali), system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  /* §3 type scale — line-heights scale with --line-height-scale (bn = 1.15) */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1rem * var(--line-height-scale, 1));
+  --text-xs--font-weight: 500;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25rem * var(--line-height-scale, 1));
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5rem * var(--line-height-scale, 1));
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75rem * var(--line-height-scale, 1));
+  --text-lg--font-weight: 600;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75rem * var(--line-height-scale, 1));
+  --text-xl--font-weight: 600;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2rem * var(--line-height-scale, 1));
+  --text-2xl--font-weight: 700;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: calc(2.25rem * var(--line-height-scale, 1));
+  --text-3xl--font-weight: 700;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: calc(2.5rem * var(--line-height-scale, 1));
+  --text-4xl--font-weight: 700;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  :root[lang="bn"] {
+    --line-height-scale: 1.15;
+    letter-spacing: 0;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-weight: 400;
+  }
+}
+
+*:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* §2 forced colours: keep input/button borders visible */
+@media (forced-colors: active) {
+  input,
+  select,
+  textarea,
+  button,
+  [role="button"] {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* §2 print: always the light palette, black text, chrome hidden */
+@media print {
+  :root,
+  [data-theme],
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #7c8ca1;
+    --text: #000000;
+    --text-muted: #475569;
+    --text-subtle: #5b6b80;
+    --primary: #1d4ed8;
+    --primary-hover: #1e40af;
+    --primary-subtle: #dbeafe;
+    --on-primary: #ffffff;
+    --success: #15803d;
+    --success-subtle: #dcfce7;
+    --warning: #b45309;
+    --warning-subtle: #fef3c7;
+    --danger: #b91c1c;
+    --danger-subtle: #fee2e2;
+    --info: #0369a1;
+    --info-subtle: #e0f2fe;
+    --focus: #2563eb;
+  }
+
+  nav,
+  aside,
+  header,
+  footer {
+    display: none;
+  }
+}
