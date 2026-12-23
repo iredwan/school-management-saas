@@ -1,7 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  AuthSession,
   EmailVerificationOtp,
   PasswordResetToken,
+  Prisma,
+  User,
 } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../database/prisma.service.js";
 
@@ -118,5 +121,77 @@ export class AuthRepository {
       data: { usedAt: at },
     });
     return result.count;
+  }
+
+  // --- auth_sessions ------------------------------------------------------
+
+  createSession(data: {
+    readonly userId: string;
+    readonly tokenHash: Buffer;
+    readonly csrfSecretHash: Buffer;
+    readonly activeSchoolId: string | null;
+    readonly ip: string | null;
+    readonly userAgent: string | null;
+    readonly lastSeenAt: Date;
+    readonly idleExpiresAt: Date;
+    readonly absoluteExpiresAt: Date;
+  }): Promise<AuthSession> {
+    return this.db.authSession.create({
+      data: {
+        userId: data.userId,
+        tokenHash: new Uint8Array(data.tokenHash),
+        csrfSecretHash: new Uint8Array(data.csrfSecretHash),
+        activeSchoolId: data.activeSchoolId,
+        ip: data.ip,
+        userAgent: data.userAgent,
+        lastSeenAt: data.lastSeenAt,
+        idleExpiresAt: data.idleExpiresAt,
+        absoluteExpiresAt: data.absoluteExpiresAt,
+      },
+    });
+  }
+
+  findSessionByTokenHash(
+    tokenHash: Buffer,
+  ): Promise<(AuthSession & { user: User }) | null> {
+    return this.db.authSession.findUnique({
+      where: { tokenHash: new Uint8Array(tokenHash) },
+      include: { user: true },
+    });
+  }
+
+  findSessionById(id: string): Promise<AuthSession | null> {
+    return this.db.authSession.findUnique({ where: { id } });
+  }
+
+  updateSession(
+    id: string,
+    data: Prisma.AuthSessionUncheckedUpdateInput,
+  ): Promise<AuthSession> {
+    return this.db.authSession.update({ where: { id }, data });
+  }
+
+  async revokeSessionsWhere(
+    where: Prisma.AuthSessionWhereInput,
+    reason: string,
+    at: Date,
+  ): Promise<number> {
+    const result = await this.db.authSession.updateMany({
+      where: { ...where, revokedAt: null },
+      data: { revokedAt: at, revokedReason: reason },
+    });
+    return result.count;
+  }
+
+  listActiveSessions(userId: string, now: Date): Promise<AuthSession[]> {
+    return this.db.authSession.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        absoluteExpiresAt: { gt: now },
+        idleExpiresAt: { gt: now },
+      },
+      orderBy: { createdAt: "desc" },
+    });
   }
 }
