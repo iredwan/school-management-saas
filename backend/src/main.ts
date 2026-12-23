@@ -9,6 +9,7 @@ import {
   type AppConfig,
 } from "./config/env.schema.js";
 import { loadEnvFiles } from "./config/load-env.js";
+import { setupOpenApi } from "./openapi/openapi.js";
 
 /** Validates the environment before Nest boots (clean fail-fast message). */
 function loadConfig(): AppConfig {
@@ -38,6 +39,8 @@ async function bootstrap(): Promise<void> {
   // parser/security rejections) carries X-Request-Id and logs correlate.
   app.use(requestIdMiddleware);
   configureApp(app, config);
+  // Swagger UI at /api/docs in non-production only (P2-11).
+  setupOpenApi(app, config);
   app.useLogger(app.get(Logger));
   // Lets the process signals close the app, so PrismaService.onModuleDestroy
   // disconnects the pool.

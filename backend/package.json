@@ -15,7 +15,8 @@
     "prisma:migrate:deploy": "prisma migrate deploy",
     "schema:drift": "node scripts/schema-drift.mjs",
     "db:seed": "npm run build && node dist/database/seed/main.js",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "openapi:export": "npm run build && node dist/openapi/export-openapi.js"
   },
   "dependencies": {
     "@nestjs/common": "12.5.1",

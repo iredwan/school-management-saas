@@ -52,6 +52,30 @@ const pageSizeSchema = z.preprocess(
   ]),
 );
 
+/** Shared page/pageSize/search/sortOrder query fields (OpenAPI component). */
+export const PageQueryBaseSchema = z.strictObject({
+  page: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(100_000).default(1),
+  ),
+  pageSize: z.preprocess(
+    emptyToUndefined,
+    pageSizeSchema.default(DEFAULT_PAGE_SIZE),
+  ),
+  search: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    z.string().trim().min(MIN_SEARCH_LENGTH).max(MAX_SEARCH_LENGTH).optional(),
+  ),
+  sortOrder: z.enum(SORT_ORDERS).default("asc"),
+});
+
+/** Generic list payload component (`items` is specialised per endpoint). */
+export const PaginatedResponseSchema = z.strictObject({
+  items: z.array(z.unknown()),
+  ...PageMetaSchema.shape,
+});
+
 /**
  * List query schema factory (TRD §3.5, P2-05): `page`, `pageSize` ∈
  * {10,25,50,100}, `search` (2–100 chars, trimmed), `sortBy` limited to the
@@ -61,27 +85,8 @@ const pageSizeSchema = z.preprocess(
 export function PageQuerySchema<const T extends readonly [string, ...string[]]>(
   sortFields: T,
 ) {
-  return z.strictObject({
-    page: z.preprocess(
-      emptyToUndefined,
-      z.coerce.number().int().min(1).max(100_000).default(1),
-    ),
-    pageSize: z.preprocess(
-      emptyToUndefined,
-      pageSizeSchema.default(DEFAULT_PAGE_SIZE),
-    ),
-    search: z.preprocess(
-      (value) =>
-        typeof value === "string" && value.trim() === "" ? undefined : value,
-      z
-        .string()
-        .trim()
-        .min(MIN_SEARCH_LENGTH)
-        .max(MAX_SEARCH_LENGTH)
-        .optional(),
-    ),
+  return PageQueryBaseSchema.extend({
     sortBy: z.enum(sortFields).optional(),
-    sortOrder: z.enum(SORT_ORDERS).default("asc"),
   });
 }
 

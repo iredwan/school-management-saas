@@ -90,6 +90,7 @@ npm run typecheck
 npm test
 npm run build
 npm run schema:drift -w backend   # needs local Postgres (creates + drops throwaway DBs)
+npm run openapi:export -w backend # regenerates docs/openapi.json (dev-only /api/docs is served at runtime)
 ```
 
 **Schema drift gate (CI job `schema-drift`):** applies all migrations to throwaway databases and fails when the database carries a custom object (partial index, CHECK, trigger, function, RLS policy, view) that is not in the allow-list in **`docs/DATABASE.md`**. Locally it uses `SCHEMA_DRIFT_DATABASE_URL` (admin URL with CREATEDB), or falls back to `POSTGRES_USER`/`POSTGRES_PASSWORD` against `localhost:5432` from the root `.env`. Every new custom object must be added to `docs/DATABASE.md` in the same commit as its migration.

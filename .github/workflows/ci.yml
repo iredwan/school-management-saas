@@ -146,6 +146,19 @@ jobs:
       # P1-01b: nest build compiles src/generated/prisma (gitignored) — generate first.
       - run: npm run generate -w backend
       - run: npm run build
+      # P2-11: export the OpenAPI spec from the compiled app and fail when the
+      # committed docs/openapi.json is stale.
+      - name: Export OpenAPI spec
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://sms_app:ci-build-pw@localhost:5432/sms_test
+          SESSION_SECRET: ci-build-session-value-00000000000000
+          OTP_HMAC_SECRET: ci-build-otp-hmac-value-00000000000000
+          CURSOR_HMAC_SECRET: ci-build-cursor-hmac-value-000000000000
+          STORAGE_LOCAL_DIR: /tmp/sms-storage-private
+        run: |
+          node backend/dist/openapi/export-openapi.js
+          git diff --exit-code -- docs/openapi.json
       # Docker image builds are added with the Dockerfiles in P15-06.
 
   e2e:
