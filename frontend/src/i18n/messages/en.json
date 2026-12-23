@@ -68,7 +68,8 @@
       "registerLink": "Register",
       "invalid": "Invalid email or password.",
       "suspended": "This account is suspended. Contact your school admin.",
-      "passwordUpdated": "Password updated"
+      "passwordUpdated": "Password updated",
+      "totpRequired": "Enter your verification code."
     },
     "register": {
       "title": "Create your school account",
@@ -99,7 +100,8 @@
       "locked": "Too many attempts — resend a new code.",
       "missingEmail": "Email address is missing. Register again or sign in.",
       "sendFailed": "Couldn't send the email, try again.",
-      "backToLogin": "Back to sign in"
+      "backToLogin": "Back to sign in",
+      "digitLabel": "Digit {index}"
     },
     "forgot": {
       "title": "Reset your password",

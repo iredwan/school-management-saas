@@ -247,3 +247,20 @@
     display: none;
   }
 }
+
+@theme {
+  --animate-shake: shake 200ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-4px);
+    }
+    75% {
+      transform: translateX(4px);
+    }
+  }
+}
