@@ -107,6 +107,8 @@ npm run test:integration -w backend
 
 (PowerShell: `$env:MIGRATION_DATABASE_URL = "..."` / `$env:DATABASE_URL = "..."` / `$env:SMS_APP_DATABASE_URL = "..."`.)
 
+CI runs the same suites in its `integration` job (a fresh `postgres:18` service container seeded by `backend/scripts/ci-db-init.mjs`), and the `compiled-boot` job proves the built artifact (`node backend/dist/main.js` under native Node ESM) answers `/health/live` → 200.
+
 ## Not implemented yet (do not fake it)
 
 These are not available yet — they land with their plan tasks:
@@ -125,7 +127,7 @@ These are not available yet — they land with their plan tasks:
 ├── frontend/                    # Next.js 16 App Router, port 3000
 ├── init/00-roles.sh             # local Postgres roles + sms_dev/sms_test databases
 ├── docker-compose.yml           # dev only: postgres + mailpit (no S3 — ADR-013)
-└── .github/workflows/ci.yml     # lint / typecheck / unit / schema-drift / build / audit / secrets (gitleaks)
+└── .github/workflows/ci.yml     # lint / typecheck / unit / contracts-consistency / schema-drift / integration / build (+openapi export) / compiled-boot / audit / secrets (gitleaks)
 ```
 
 ## Troubleshooting

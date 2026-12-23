@@ -121,6 +121,24 @@ jobs:
   integration:
     needs: install
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: cipgpw
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      MIGRATION_DATABASE_URL: postgresql://sms_owner:ciownerpw@localhost:5432/sms_test
+      DATABASE_URL: postgresql://sms_owner:ciownerpw@localhost:5432/sms_test
+      SMS_APP_DATABASE_URL: postgresql://sms_app:ciapppw@localhost:5432/sms_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -128,10 +146,18 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Stub: Postgres service + migrations + RLS suite land in P1-07/P1-08;
-      # self-build @sms/contracts first (WF-16). The schema-drift job above
-      # now runs the migrations against a postgres:18 service.
-      - run: echo "integration stub — wired in P1-07/P1-08"
+      # WF-16: integration specs import @sms/contracts; P1-01b: they use the
+      # generated Prisma client. Neither needs a database.
+      - run: npm run build -w @sms/contracts
+      - run: npm run generate -w backend
+      - name: Create throwaway roles and sms_test database
+        env:
+          ADMIN_DATABASE_URL: postgresql://postgres:cipgpw@localhost:5432/postgres
+          SMS_OWNER_PASSWORD: ciownerpw
+          SMS_APP_PASSWORD: ciapppw
+        run: node backend/scripts/ci-db-init.mjs
+      - run: npm run prisma:migrate:deploy -w backend
+      - run: npm run test:integration -w backend
 
   build:
     needs: install
@@ -160,6 +186,49 @@ jobs:
           node backend/dist/openapi/export-openapi.js
           git diff --exit-code -- docs/openapi.json
       # Docker image builds are added with the Dockerfiles in P15-06.
+
+  compiled-boot:
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @sms/contracts
+      - run: npm run generate -w backend
+      - run: npm run build -w backend
+      # P2-14 (WF-19, ADR-004): run the real compiled artifact under native
+      # Node ESM and prove /health/live answers 200. Vitest cannot catch ESM
+      # circular-import TDZ issues that native Node throws.
+      - name: Boot compiled backend and probe /health/live
+        env:
+          NODE_ENV: production
+          PORT: 4000
+          DATABASE_URL: postgresql://sms_app:ci-boot-pw@localhost:5432/sms_test
+          SESSION_SECRET: ci-boot-session-value-0000000000000
+          OTP_HMAC_SECRET: ci-boot-otp-hmac-value-0000000000000
+          CURSOR_HMAC_SECRET: ci-boot-cursor-hmac-value-00000000000
+          STORAGE_LOCAL_DIR: /tmp/sms-storage-private
+        run: |
+          node backend/dist/main.js > /tmp/compiled-boot.log 2>&1 &
+          BACKEND_PID=$!
+          trap 'kill $BACKEND_PID 2>/dev/null || true' EXIT
+          for _ in $(seq 1 40); do
+            if curl -fsS -o /tmp/health.json -w '%{http_code}' http://127.0.0.1:4000/health/live > /tmp/health.code 2>/dev/null; then
+              break
+            fi
+            sleep 0.25
+          done
+          if [ ! -f /tmp/health.code ] || [ "$(cat /tmp/health.code)" != "200" ] || ! grep -q '"status":"ok"' /tmp/health.json; then
+            echo "compiled boot probe failed"
+            cat /tmp/compiled-boot.log || true
+            exit 1
+          fi
+          echo "compiled boot OK: $(cat /tmp/health.json)"
+          cat /tmp/compiled-boot.log
 
   e2e:
     needs: build
