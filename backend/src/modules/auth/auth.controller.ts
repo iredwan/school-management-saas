@@ -9,24 +9,32 @@ import {
   Res,
 } from "@nestjs/common";
 import {
+  LoginSchema,
   RegisterSchema,
   ResendVerificationSchema,
   VerifyEmailSchema,
   type AuthMe,
   type AuthStatus,
   type CsrfToken,
+  type LoginInput,
   type RegisterInput,
   type ResendVerificationInput,
   type VerifyEmailInput,
 } from "@sms/contracts";
 import type { Request, Response } from "express";
 import { APP_CONFIG, type AppConfig } from "../../config/env.schema.js";
+import { AllowUnverified } from "../../common/decorators/allow-unverified.decorator.js";
+import { Authenticated } from "../../common/decorators/authenticated.decorator.js";
 import { Public } from "../../common/decorators/public.decorator.js";
+import { AppError } from "../../common/errors/app-error.js";
 import { RateLimit } from "../../common/throttle/throttle.config.js";
 import { AuthService } from "./auth.service.js";
+import type { AuthenticatedRequest } from "./auth.types.js";
 import {
   CSRF_COOKIE_NAME,
+  clearSessionCookie,
   ensureCsrfCookie,
+  readSessionToken,
   setSessionCookie,
 } from "./session/session-cookie.js";
 
@@ -85,6 +93,55 @@ export class AuthController {
       maxAgeMs: result.maxAgeMs,
     });
     return result.me;
+  }
+
+  /** Signs in with email/password and starts a session (P3-09). */
+  @Public()
+  @Post("login")
+  @HttpCode(200)
+  @RateLimit("login", "loginAccount")
+  async login(
+    @Body({ schema: LoginSchema }) body: LoginInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthMe> {
+    const existingSid = readSessionToken(req, this.config);
+    const result = await this.auth.login(body, {
+      ...clientMeta(req),
+      csrfToken: csrfValue(req),
+      ...(existingSid === undefined ? {} : { existingSid }),
+    });
+    setSessionCookie(res, this.config, result.sid, {
+      rememberMe: result.rememberMe,
+      maxAgeMs: result.maxAgeMs,
+    });
+    return result.me;
+  }
+
+  /** Revokes the current session server-side (P3-09). */
+  @Authenticated()
+  @AllowUnverified()
+  @Post("logout")
+  @HttpCode(200)
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthStatus> {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+    const result = await this.auth.logout(auth.session.id, auth.user.id);
+    clearSessionCookie(res, this.config);
+    return result;
+  }
+
+  /** Current user, memberships, active school and permissions (P3-09). */
+  @Authenticated()
+  @AllowUnverified()
+  @Get("me")
+  getMe(@Req() req: Request): Promise<AuthMe> {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+    return this.auth.buildAuthMe(auth.user.id, auth.session.activeSchoolId);
   }
 
   /** Re-sends the verification OTP (cooldown enforced, generic response). */

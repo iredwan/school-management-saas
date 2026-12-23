@@ -4,6 +4,7 @@ import {
   permissionsForRole,
   type AuthMe,
   type AuthStatus,
+  type LoginInput,
   type MembershipRole,
   type RegisterInput,
   type ResendVerificationInput,
@@ -48,6 +49,12 @@ export interface VerifyEmailResult {
   readonly sid: string;
   readonly maxAgeMs: number;
 }
+
+export interface LoginResult extends VerifyEmailResult {
+  readonly rememberMe: boolean;
+}
+
+const REMEMBER_ME_ROLES = new Set(["school_admin", "accountant"]);
 
 /**
  * Auth orchestration service (P3): sign-up, verification, login, reset,
@@ -305,5 +312,126 @@ export class AuthService {
       actorRole: null,
     });
     return { status: "sent" };
+  }
+
+  /**
+   * `POST /auth/login` (P3-09): generic 401 for unknown email / wrong
+   * password / missing credential (dummy Argon2 verify keeps timing close),
+   * `EMAIL_NOT_VERIFIED` for unverified emails, 403 for disabled accounts,
+   * transparent rehash when Argon2 parameters changed, remember-me only for
+   * roles that allow it (never school_admin/accountant), rotates any existing
+   * cookie session, fixes active school when there is exactly one active
+   * membership, audits success/failures and returns `AuthMe`.
+   */
+  async login(
+    input: LoginInput,
+    meta: ClientMeta & {
+      readonly csrfToken: string;
+      readonly existingSid?: string;
+    },
+  ): Promise<LoginResult> {
+    const fail = async (actorUserId: string | null): Promise<never> => {
+      await this.recordAudit({
+        action: "auth.login_failed",
+        actorUserId,
+        actorRole: "anonymous",
+        summary: { reason: "credentials" },
+      });
+      throw new AppError("UNAUTHENTICATED", "Invalid email or password.");
+    };
+
+    const user = await this.repo.findUserByEmail(input.email);
+    if (user === null) {
+      await this.passwords.dummyVerify(input.password);
+      return fail(null);
+    }
+    const credential = await this.repo.findPasswordCredential(user.id);
+    if (credential === null) {
+      await this.passwords.dummyVerify(input.password);
+      return fail(user.id);
+    }
+    const passwordOk = await this.passwords.verify(
+      credential.passwordHash,
+      input.password,
+    );
+    if (!passwordOk) return fail(user.id);
+
+    if (user.status !== "active") {
+      await this.recordAudit({
+        action: "auth.login_failed",
+        actorUserId: user.id,
+        actorRole: "anonymous",
+        summary: { reason: "disabled" },
+      });
+      throw new AppError(
+        "FORBIDDEN",
+        "Account suspended, contact your school admin.",
+      );
+    }
+    if (user.emailVerifiedAt === null) {
+      throw new AppError(
+        "EMAIL_NOT_VERIFIED",
+        "Verify your email address to continue.",
+      );
+    }
+
+    // Transparent upgrade when Argon2 parameters changed (P3-03).
+    if (this.passwords.needsRehash(credential.passwordHash)) {
+      const upgraded = await this.passwords.hash(input.password);
+      await this.repo.updatePasswordCredential(user.id, upgraded, new Date());
+    }
+
+    const memberships = await this.db.tenantTransaction(
+      { userId: user.id },
+      (tx) =>
+        tx.schoolMembership.findMany({
+          where: { userId: user.id, status: "active" },
+          select: { role: true, schoolId: true },
+        }),
+    );
+    const rememberMe =
+      input.rememberMe === true &&
+      !memberships.some((m) => REMEMBER_ME_ROLES.has(m.role));
+    const activeSchoolId = await this.chooseActiveSchool(user.id);
+
+    // Rotate: a valid session from the request cookie is revoked first.
+    if (meta.existingSid !== undefined) {
+      const previous = await this.sessions.validate(meta.existingSid);
+      if (previous !== null) {
+        await this.sessions.revokeSession(previous.session.id, "login_rotate");
+      }
+    }
+
+    const created = await this.sessions.create({
+      userId: user.id,
+      activeSchoolId,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      csrfToken: meta.csrfToken,
+      rememberMe,
+    });
+    await this.repo.updateLastLogin(user.id, new Date());
+    const activeMembership =
+      activeSchoolId === null
+        ? null
+        : (memberships.find((m) => m.schoolId === activeSchoolId) ?? null);
+    await this.recordAudit({
+      action: "auth.login",
+      schoolId: activeSchoolId,
+      actorUserId: user.id,
+      actorRole: activeMembership?.role ?? null,
+    });
+    const me = await this.buildAuthMe(user.id, activeSchoolId);
+    return { me, sid: created.token, rememberMe, maxAgeMs: created.maxAgeMs };
+  }
+
+  /** `POST /auth/logout` (P3-09): server-side revocation of the session. */
+  async logout(sessionId: string, userId: string): Promise<AuthStatus> {
+    await this.sessions.revokeSession(sessionId, "logout");
+    await this.recordAudit({
+      action: "auth.logout",
+      actorUserId: userId,
+    });
+    return { status: "ok" };
   }
 }

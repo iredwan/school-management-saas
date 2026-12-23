@@ -28,6 +28,24 @@ export class AuthRepository {
     return this.db.user.findUnique({ where: { id } });
   }
 
+  findPasswordCredential(userId: string) {
+    return this.db.passwordCredential.findUnique({ where: { userId } });
+  }
+
+  updatePasswordCredential(userId: string, passwordHash: string, at: Date) {
+    return this.db.passwordCredential.update({
+      where: { userId },
+      data: { passwordHash, passwordChangedAt: at },
+    });
+  }
+
+  updateLastLogin(userId: string, at: Date): Promise<User> {
+    return this.db.user.update({
+      where: { id: userId },
+      data: { lastLoginAt: at },
+    });
+  }
+
   markEmailVerified(userId: string, at: Date): Promise<User> {
     return this.db.user.update({
       where: { id: userId },

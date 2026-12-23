@@ -8,8 +8,10 @@ import { SetMetadata } from "@nestjs/common";
 export const RATE_LIMITS = {
   /** General API: 300 requests / minute. */
   general: { limit: 300, ttl: 60_000 },
-  /** Login: 10 attempts / 15 minutes. */
+  /** Login: 10 attempts / 15 minutes (per IP). */
   login: { limit: 10, ttl: 15 * 60_000 },
+  /** Login: 10 attempts / 15 minutes (per account email). */
+  loginAccount: { limit: 10, ttl: 15 * 60_000 },
   /** Register: 5 / hour. */
   register: { limit: 5, ttl: 60 * 60_000 },
   /** OTP send: 3 / 10 minutes / account. */
