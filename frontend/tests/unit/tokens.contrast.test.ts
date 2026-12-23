@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -8,7 +9,7 @@ import { describe, expect, it } from "vitest";
  */
 
 const css = readFileSync(
-  new URL("../../src/styles/tokens.css", import.meta.url),
+  resolve(process.cwd(), "src/styles/tokens.css"),
   "utf8",
 );
 

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
@@ -36,7 +37,7 @@ describe("theme preference helpers", () => {
 
 describe("theme-init.js (pre-hydration, no-flash)", () => {
   const script = readFileSync(
-    new URL("../../public/theme-init.js", import.meta.url),
+    resolve(process.cwd(), "public/theme-init.js"),
     "utf8",
   );
 
