@@ -232,8 +232,31 @@ jobs:
           cat /tmp/compiled-boot.log
 
   e2e:
-    needs: build
+    needs: install
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: cipgpw
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      MIGRATION_DATABASE_URL: postgresql://sms_owner:ciownerpw@localhost:5432/sms_test
+      DATABASE_URL: postgresql://sms_app:ciapppw@localhost:5432/sms_test
+      SMS_APP_DATABASE_URL: postgresql://sms_app:ciapppw@localhost:5432/sms_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -241,9 +264,68 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Stub: Playwright + axe journeys land in P4-07/P15-03;
-      # self-build @sms/contracts first (WF-16).
-      - run: echo "e2e stub — wired in P4-07/P15-03"
+      - run: npm run build -w @sms/contracts
+      - run: npm run generate -w backend
+      - run: npm run build -w backend
+      - run: npm run build -w frontend
+      - name: Create throwaway roles and sms_test database
+        env:
+          ADMIN_DATABASE_URL: postgresql://postgres:cipgpw@localhost:5432/postgres
+          SMS_OWNER_PASSWORD: ciownerpw
+          SMS_APP_PASSWORD: ciapppw
+        run: node backend/scripts/ci-db-init.mjs
+      - run: npm run prisma:migrate:deploy -w backend
+      # P4-07: Playwright journeys against the live stack (backend :4000,
+      # frontend :3000, Mailpit API for OTP / reset links).
+      - name: Start backend and frontend
+        env:
+          NODE_ENV: test
+          PORT: 4000
+          FRONTEND_URL: http://localhost:3000
+          API_BASE_URL: http://localhost:4000
+          CORS_ALLOWED_ORIGINS: http://localhost:3000
+          TRUST_PROXY: 0
+          SESSION_SECRET: e2e-session-secret-that-is-long-enough-0001
+          SESSION_ABSOLUTE_TTL_HOURS: 12
+          SESSION_IDLE_TTL_MINUTES: 60
+          COOKIE_SAME_SITE: lax
+          SMTP_HOST: localhost
+          SMTP_PORT: 1025
+          SMTP_SECURE: false
+          SMTP_FROM_EMAIL: no-reply@sms.local
+          SMTP_FROM_NAME: School Management
+          OTP_TTL_MINUTES: 10
+          OTP_MAX_ATTEMPTS: 5
+          OTP_RESEND_COOLDOWN_SECONDS: 60
+          OTP_HMAC_SECRET: e2e-otp-hmac-secret-that-is-long-enough-0001
+          PASSWORD_RESET_TTL_MINUTES: 30
+          STORAGE_DRIVER: local
+          STORAGE_LOCAL_DIR: /tmp/sms-storage-private
+          UPLOAD_MAX_BYTES: 5242880
+          UPLOAD_MAX_PIXELS: 25000000
+          CURSOR_HMAC_SECRET: e2e-cursor-hmac-secret-that-is-long-enough-01
+          LOG_LEVEL: warn
+        run: |
+          mkdir -p /tmp/sms-storage-private
+          node backend/dist/main.js > /tmp/e2e-backend.log 2>&1 &
+          npm run start -w frontend > /tmp/e2e-frontend.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:4000/health/live && break
+            sleep 0.5
+          done
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3000/login && break
+            sleep 0.5
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:4000/health/live
+          curl -fsS -o /dev/null http://127.0.0.1:3000/login
+      - run: npx --workspace frontend playwright install --with-deps chromium
+      - run: npm run test:e2e -w frontend
+      - name: Dump server logs on failure
+        if: failure()
+        run: |
+          tail -n 100 /tmp/e2e-backend.log || true
+          tail -n 100 /tmp/e2e-frontend.log || true
 
   audit:
     needs: install
