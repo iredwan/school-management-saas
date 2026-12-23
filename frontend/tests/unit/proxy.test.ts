@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { buildCsp, isAuthOnlyPage, isProtectedPath, proxy } from "@/proxy";
+import { buildCsp, isProtectedPath, proxy } from "@/proxy";
 
 function makeRequest(path: string, cookie?: string): NextRequest {
   return new NextRequest(`http://localhost:3000${path}`, {
@@ -17,9 +17,6 @@ describe("proxy.ts route pre-guard", () => {
     expect(isProtectedPath("/suspended")).toBe(true);
     expect(isProtectedPath("/login")).toBe(false);
     expect(isProtectedPath("/apples")).toBe(false);
-    expect(isAuthOnlyPage("/login")).toBe(true);
-    expect(isAuthOnlyPage("/register")).toBe(true);
-    expect(isAuthOnlyPage("/app/login")).toBe(false);
   });
 
   it("redirects an unauthenticated protected request to /login?next=…", () => {
@@ -47,17 +44,11 @@ describe("proxy.ts route pre-guard", () => {
     expect(response.status).toBe(200);
   });
 
-  it("sends a signed-in user away from /login and /register", () => {
-    const login = proxy(makeRequest("/login", "sms_sid=abc"));
-    expect(login.status).toBe(307);
-    expect(login.headers.get("location")).toBe(
-      "http://localhost:3000/app/dashboard",
-    );
-
-    const register = proxy(makeRequest("/register", "sms_sid=abc"));
-    expect(register.headers.get("location")).toBe(
-      "http://localhost:3000/app/dashboard",
-    );
+  it("never bounces auth pages on cookie presence alone (stale cookie after reset)", () => {
+    const login = proxy(makeRequest("/login", "sms_sid=stale"));
+    expect(login.status).toBe(200);
+    const register = proxy(makeRequest("/register", "sms_sid=stale"));
+    expect(register.status).toBe(200);
   });
 
   it("leaves public pages alone", () => {

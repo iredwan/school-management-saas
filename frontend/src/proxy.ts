@@ -3,8 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Route pre-guard + CSP nonce (AppFlow §1.1, TRD §4).
  * This only checks whether a session cookie exists; the authoritative check
- * is `GET /auth/me` in the app shell. `/login` and `/register` bounce to the
- * dashboard when a cookie is present so a signed-in user does not see them.
+ * is `GET /auth/me` in the app shell. Auth pages are never bounced away on
+ * cookie presence alone: a revoked (e.g. after password reset) but still
+ * present HttpOnly cookie would otherwise trap the browser in a redirect.
  */
 
 export const SESSION_COOKIES = ["__Host-sms_sid", "sms_sid"] as const;
@@ -14,16 +15,11 @@ export const PROTECTED_PREFIXES = [
   "/no-school",
   "/suspended",
 ] as const;
-export const AUTH_ONLY_PAGES = ["/login", "/register"] as const;
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
-}
-
-export function isAuthOnlyPage(pathname: string): boolean {
-  return AUTH_ONLY_PAGES.some((page) => pathname === page);
 }
 
 function apiOrigin(): string {
@@ -77,13 +73,6 @@ export function proxy(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", `${pathname}${search}`);
-    return NextResponse.redirect(url);
-  }
-
-  if (hasSession && isAuthOnlyPage(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/app/dashboard";
-    url.search = "";
     return NextResponse.redirect(url);
   }
 

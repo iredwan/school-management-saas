@@ -68,3 +68,68 @@ export async function fillOtp(page: Page, code: string): Promise<void> {
     await cells.nth(index).fill(code[index] ?? "");
   }
 }
+
+/** Polls Mailpit for a message to `email` whose body matches `pattern`. */
+export async function waitForMailMatching(
+  email: string,
+  pattern: RegExp,
+): Promise<string> {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const listResponse = await fetch(`${MAILPIT_URL}/api/v1/messages?limit=50`);
+    if (listResponse.ok) {
+      const list = (await listResponse.json()) as {
+        messages?: MailpitMessage[];
+      };
+      for (const message of list.messages ?? []) {
+        if (
+          !message.To.some(
+            (recipient) =>
+              recipient.Address.toLowerCase() === email.toLowerCase(),
+          )
+        ) {
+          continue;
+        }
+        const detailResponse = await fetch(
+          `${MAILPIT_URL}/api/v1/message/${message.ID}`,
+        );
+        if (!detailResponse.ok) continue;
+        const detail = (await detailResponse.json()) as {
+          Text?: string;
+          HTML?: string;
+        };
+        const body = `${detail.Text ?? ""}${detail.HTML ?? ""}`;
+        if (pattern.test(body)) return body;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(
+    `No Mailpit message matching ${String(pattern)} for ${email}`,
+  );
+}
+
+export interface RegisterOptions {
+  email: string;
+  password: string;
+  name: string;
+  schoolName: string;
+}
+
+/** Registers a fresh account through the UI and verifies the Mailpit OTP. */
+export async function registerAndVerify(
+  page: Page,
+  options: RegisterOptions,
+): Promise<void> {
+  await page.goto("/register");
+  await page.getByLabel("Your name").fill(options.name);
+  await page.getByLabel("Email").fill(options.email);
+  await page.getByLabel("School name").fill(options.schoolName);
+  await page.getByLabel("Password", { exact: true }).fill(options.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/verify-email\?email=/);
+  const code = await waitForCode(options.email);
+  await fillOtp(page, code);
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+}
