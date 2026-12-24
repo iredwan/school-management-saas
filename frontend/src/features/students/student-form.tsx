@@ -26,6 +26,7 @@ import {
   createStudent,
   duplicateSuspects,
   updateStudent,
+  useStudentsInvalidation,
 } from "@/features/students/api";
 import { ApiError } from "@/lib/api/client";
 
@@ -125,6 +126,7 @@ export function StudentForm({
   const [suspects, setSuspects] = React.useState<DuplicateSuspect[] | null>(
     null,
   );
+  const invalidate = useStudentsInvalidation();
 
   const yearsQuery = useAcademicYears({ pageSize: 100 });
   const classesQuery = useClasses({ pageSize: 100 });
@@ -276,6 +278,7 @@ export function StudentForm({
         const created = await createStudent(payload);
         toast.success(t("students.created"));
         setSuspects(null);
+        await invalidate();
         onSaved(created);
       } else {
         const payload: UpdateStudentInput = {
@@ -308,6 +311,7 @@ export function StudentForm({
         };
         const updated = await updateStudent(studentId ?? "", payload);
         toast.success(t("students.saved"));
+        await invalidate();
         onSaved(updated);
       }
     } catch (error) {

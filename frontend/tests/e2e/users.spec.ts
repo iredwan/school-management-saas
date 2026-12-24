@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import {
   registerAndVerify,
@@ -15,7 +16,33 @@ const PASSWORD = ["e2e", "Users", "Passphrase", "1"].join("-");
 // teacher. Settings, users and the academic structure therefore share the
 // same admin (the second test signs that admin in again — no registration).
 
-let adminLogin: { email: string; password: string } | undefined;
+interface AdminLogin {
+  email: string;
+  password: string;
+}
+
+// Playwright may restart the worker between tests, which resets module state;
+// the admin credentials of the first test are therefore also written to disk
+// so every later test can sign in again without a new registration (the
+// register rate limit is 5/h/IP).
+const ADMIN_FILE = "test-results/e2e-admin.json";
+
+function saveAdmin(login: AdminLogin): void {
+  mkdirSync("test-results", { recursive: true });
+  writeFileSync(ADMIN_FILE, JSON.stringify(login), "utf8");
+}
+
+function loadAdmin(): AdminLogin | undefined {
+  if (adminLogin) return adminLogin;
+  if (!existsSync(ADMIN_FILE)) return undefined;
+  try {
+    return JSON.parse(readFileSync(ADMIN_FILE, "utf8")) as AdminLogin;
+  } catch {
+    return undefined;
+  }
+}
+
+let adminLogin: AdminLogin | undefined;
 
 test("settings and users: profile/policies, invite → accept, role change, suspend, blocked self-escalation", async ({
   page,
@@ -89,6 +116,7 @@ test("settings and users: profile/policies, invite → accept, role change, susp
     schoolName: `Users School ${stamp}`,
   });
   adminLogin = { email: adminEmail, password: PASSWORD };
+  saveAdmin(adminLogin);
 
   // --- /app/settings: school profile + policies ---------------------------
   await page.goto("/app/settings");
@@ -149,7 +177,7 @@ test("settings and users: profile/policies, invite → accept, role change, susp
   expect(workerInfo.events).toContain("file");
   expect(workerInfo.events).not.toContain("error");
   expect(vendorRequests).toContain(
-    "http://localhost:3000/vendor/browser-image-compression.js",
+    `${BASE_URL}/vendor/browser-image-compression.js`,
   );
   expect(cspViolations).toEqual([]);
   expect(externalRequests).toEqual([]);
@@ -259,13 +287,14 @@ test("academic structure: create → deactivate, delete hidden when referenced (
   page,
 }) => {
   await useEnglishLocale(page, BASE_URL);
-  if (!adminLogin) throw new Error("the admin from the first test is missing");
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
   const server = await page.request.get(`${API}/auth/csrf`);
 
   // Log back in as the admin created above (no new registration — rate limit).
   await page.goto("/login");
-  await page.getByLabel("Email").fill(adminLogin.email);
-  await page.getByLabel("Password", { exact: true }).fill(adminLogin.password);
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/dashboard/);
   expect(server.status()).toBe(200);
@@ -379,5 +408,227 @@ test("academic structure: create → deactivate, delete hidden when referenced (
   );
   await expect(
     subjectRow.getByRole("img", { name: /deactivate instead/ }),
+  ).toBeVisible();
+});
+
+test("students: create with guardians and enrollment, edit, URL state survives refresh (P8-08)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  const studentStamp = Date.now();
+  const studentName = `E2E Student ${studentStamp}`;
+  const renamedName = `E2E Student Renamed ${studentStamp}`;
+
+  await page.goto("/app/students");
+  await expect(page.getByRole("heading", { name: "Students" })).toBeVisible();
+  await page.getByRole("link", { name: "Add student" }).first().click();
+  await expect(page).toHaveURL(/\/app\/students\/new/);
+
+  await page.getByLabel("Full name").fill(studentName);
+  await page.getByLabel("Date of birth").fill("2014-04-04");
+
+  await page.getByRole("button", { name: "Add guardian" }).click();
+  await page.getByLabel("Guardian name").fill("E2E Guardian");
+  await page.getByLabel("Relationship").fill("father");
+  await page.getByLabel("Guardian phone").fill("01755555555");
+
+  // Academic structure from the P7-03 test: year 2026, Class 6, section A.
+  await page.getByRole("combobox", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2026" }).click();
+  await page.getByRole("combobox", { name: "Class", exact: true }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByRole("combobox", { name: "Section" }).click();
+  await page.getByRole("option", { name: /A/ }).first().click();
+  await page.getByLabel("Roll number").fill("1");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page).toHaveURL(/\/app\/students\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: studentName })).toBeVisible();
+  await expect(page.getByText(/^\d{4}-\d{4}$/)).toBeVisible();
+
+  // Duplicate-suspect dialog on a second identical student (US-020).
+  await page.goto("/app/students/new");
+  await page.getByLabel("Full name").fill(studentName);
+  await page.getByLabel("Date of birth").fill("2014-04-04");
+  await page.getByRole("button", { name: "Add guardian" }).click();
+  await page.getByLabel("Guardian name").fill("E2E Guardian");
+  await page.getByLabel("Relationship").fill("father");
+  await page.getByLabel("Guardian phone").fill("01755555555");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Possible duplicate" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).last().click();
+
+  // Enrollment history tab on the detail screen.
+  await page.goto("/app/students");
+  const row = page.getByRole("row", { name: new RegExp(studentName) });
+  await expect(row).toBeVisible();
+  await row.getByRole("link", { name: "View" }).click();
+  await page.getByRole("tab", { name: "Enrollment history" }).click();
+  await expect(page.getByRole("row", { name: /Class 6\s*A/ })).toBeVisible();
+
+  // Edit keeps the optimistic version and persists the new name.
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByLabel("Full name").fill(renamedName);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: renamedName })).toBeVisible();
+
+  // URL state survives a refresh (search stays in the query string).
+  const searchPath = `/app/students?search=${encodeURIComponent(renamedName)}`;
+  await page.goto(searchPath);
+  await expect(page.getByLabel("Search")).toHaveValue(renamedName);
+  await page.reload();
+  await expect(page.getByLabel("Search")).toHaveValue(renamedName);
+  await expect(
+    page.getByRole("row", { name: new RegExp(renamedName) }),
+  ).toBeVisible();
+});
+
+test("teachers: create a profile, assign a class/section, remove the assignment (P8-09)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  await page.goto("/app/teachers");
+  await expect(page.getByRole("heading", { name: "Teachers" })).toBeVisible();
+  await page.getByRole("button", { name: "New teacher" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const teacherStamp = Date.now();
+  const teacherCode = `EMP-${teacherStamp}`;
+  const teacherName = `E2E Teacher ${teacherStamp}`;
+  await dialog.getByLabel("Employee code").fill(teacherCode);
+  await dialog.getByLabel("Name").fill(teacherName);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Teacher added.")).toBeVisible();
+
+  const row = page.getByRole("row", { name: new RegExp(teacherCode) });
+  await expect(row).toBeVisible();
+  await row.getByRole("link", { name: "View" }).click();
+  await expect(page.getByRole("heading", { name: teacherName })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Assignments" }).click();
+  await page.getByRole("combobox", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2026" }).click();
+  await page.getByRole("combobox", { name: "Class", exact: true }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByRole("combobox", { name: "Section" }).click();
+  await page.getByRole("option", { name: /A/ }).first().click();
+  await page.getByRole("button", { name: "Add assignment" }).click();
+  await expect(page.getByText("Assignment added.")).toBeVisible();
+
+  const assignment = page.getByRole("listitem").filter({ hasText: "Class 6" });
+  await expect(assignment).toBeVisible();
+  await assignment.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Assignment removed.")).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Class 6" }),
+  ).toHaveCount(0);
+});
+
+test("admissions approve into a student and promotions preview → execute (P8-10)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  // --- Admissions: new application → submit → review → approve ------------
+  await page.goto("/app/admissions");
+  await expect(page.getByRole("heading", { name: "Admissions" })).toBeVisible();
+  await page.getByRole("link", { name: "New application" }).first().click();
+  const applicantName = `E2E Applicant ${Date.now()}`;
+  await page.getByLabel("Applicant name").fill(applicantName);
+  await page.getByLabel("Guardian name").fill("Applicant Guardian");
+  await page.getByLabel("Guardian phone").fill("01766666666");
+  await page.getByRole("combobox", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2026" }).click();
+  await page.getByRole("combobox", { name: "Class", exact: true }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByRole("combobox", { name: "Section" }).click();
+  await page.getByRole("option", { name: /A/ }).first().click();
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page).toHaveURL(/\/app\/admissions\/[0-9a-f-]+$/);
+  await expect(
+    page.getByRole("heading", { name: applicantName }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(page.getByText("Application submitted.")).toBeVisible();
+  await page.getByRole("button", { name: "Start review" }).click();
+  await expect(page.getByText("Review started.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  const approveDialog = page.getByRole("dialog");
+  await approveDialog.getByLabel("Roll number").fill("2");
+  await approveDialog.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText(/Application approved/)).toBeVisible();
+  await page.getByRole("link", { name: "Open the student record" }).click();
+  await expect(
+    page.getByRole("heading", { name: applicantName }),
+  ).toBeVisible();
+
+  // --- Promotions: needs a second academic year ----------------------------
+  await page.goto("/app/academic-years");
+  await page.getByRole("button", { name: "New academic year" }).first().click();
+  const nextYear =
+    new Date().getFullYear() + 2 + Math.floor(Math.random() * 20);
+  await page.getByLabel("Name").fill(String(nextYear));
+  await page.getByLabel("Starts on").fill(`${nextYear}-01-01`);
+  await page.getByLabel("Ends on").fill(`${nextYear}-12-31`);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Academic year created.")).toBeVisible();
+
+  await page.goto("/app/promotions");
+  await expect(
+    page.getByRole("heading", { name: "Year-end promotion" }),
+  ).toBeVisible();
+  await page.getByRole("combobox", { name: "From year" }).click();
+  await page.getByRole("option", { name: "2026" }).click();
+  await page.getByRole("combobox", { name: "From class", exact: true }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByRole("combobox", { name: "From section" }).click();
+  await page.getByRole("option", { name: /A/ }).first().click();
+  await page.getByRole("combobox", { name: "To year" }).click();
+  await page.getByRole("option", { name: String(nextYear) }).click();
+  await page.getByRole("combobox", { name: "To class", exact: true }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+
+  await expect(
+    page.getByRole("row", { name: new RegExp(applicantName) }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Execute promotion" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Execute promotion" })
+    .click();
+  await expect(page.getByText("Promotion executed.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /4 · Results/ }),
   ).toBeVisible();
 });
