@@ -422,6 +422,11 @@ export const ResultCorrectionSchema = z.strictObject({
 });
 export type ResultCorrection = z.infer<typeof ResultCorrectionSchema>;
 
+export const ResultCorrectionListSchema = z.strictObject({
+  items: z.array(ResultCorrectionSchema),
+});
+export type ResultCorrectionList = z.infer<typeof ResultCorrectionListSchema>;
+
 export const CorrectResultResponseSchema = z.strictObject({
   correction: ResultCorrectionSchema,
   result: ResultRowSchema,

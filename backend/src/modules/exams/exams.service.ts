@@ -16,6 +16,7 @@ import type {
   MarkRow,
   MarksGrid,
   ResultCorrection,
+  ResultCorrectionList,
   ResultList,
   ResultListQuery,
   ResultRow as ResultRowView,
@@ -1118,5 +1119,16 @@ export class ExamsService {
       scope,
     });
     return buildPageResult(rows.map(toResultRow), total, query);
+  }
+
+  /** Correction history of one exam (P11-05), newest first. */
+  async listCorrections(
+    ctx: TenantCtx,
+    examId: string,
+  ): Promise<ResultCorrectionList> {
+    const exam = await this.repo.findExam(ctx, examId);
+    if (exam === null) throw new AppError("NOT_FOUND");
+    const rows = await this.repo.listCorrections(ctx, examId);
+    return { items: rows.map(toCorrection) };
   }
 }

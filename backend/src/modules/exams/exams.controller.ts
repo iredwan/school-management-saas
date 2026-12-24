@@ -30,6 +30,7 @@ import {
   type MarksGrid,
   type CorrectResultInput,
   type CorrectResultResponse,
+  type ResultCorrectionList,
   type ResultList,
   type ResultListQuery,
   type SaveMarksInput,
@@ -268,6 +269,19 @@ export class ExamsController {
       requireSchoolId(tenant.schoolId),
       callerOf(user),
       query,
+    );
+  }
+
+  @RequirePermission("exams.manage")
+  @Get("exams/:id/corrections")
+  listCorrections(
+    @Param("id") id: string,
+    @CurrentTenant() tenant: CurrentTenantData,
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<ResultCorrectionList> {
+    return this.exams.listCorrections(
+      tenantCtxOf(tenant, user),
+      requireUuid(id),
     );
   }
 }
