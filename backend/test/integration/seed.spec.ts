@@ -73,6 +73,11 @@ const emptySummary: SeedSummary = {
   classesCreated: 0,
   sectionsCreated: 0,
   subjectsCreated: 0,
+  studentsCreated: 0,
+  guardiansCreated: 0,
+  enrollmentsCreated: 0,
+  teachersCreated: 0,
+  teacherAssignmentsCreated: 0,
 };
 
 beforeAll(async () => {
@@ -99,6 +104,13 @@ describe("P1-10: seedDatabase (sms_app with forced RLS)", () => {
       classesCreated: 6,
       sectionsCreated: 12,
       subjectsCreated: 6,
+      // P8: 30 students + guardians + enrollments per school, one teacher
+      // profile linked to the seeded teacher login and one assignment.
+      studentsCreated: 60,
+      guardiansCreated: 60,
+      enrollmentsCreated: 60,
+      teachersCreated: 2,
+      teacherAssignmentsCreated: 2,
     });
   });
 
