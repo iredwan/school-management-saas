@@ -16,7 +16,11 @@ import type { TenantCtx } from "../../database/tenant-context.js";
 import { AuthRepository } from "../auth/auth.repository.js";
 import { PasswordService } from "../auth/password/password.service.js";
 import { SessionService } from "../auth/session/session.service.js";
-import { UsersRepository, type UserMembershipRow } from "./users.repository.js";
+import {
+  UsersRepository,
+  type GuardedMembershipOutcome,
+  type UserMembershipRow,
+} from "./users.repository.js";
 
 /** Maps a membership+user row to the API contract (no extra columns leak). */
 export function toUserListItem(row: UserMembershipRow): UserListItem {
@@ -88,18 +92,19 @@ export class UsersService {
   }
 
   /**
-   * Last-admin guard: refuses to demote/suspend/remove a membership when it
-   * is the only active School Admin of the school (Business Spec §11).
+   * Maps a guarded membership mutation outcome to HTTP semantics: the
+   * last-admin guard itself runs INSIDE the repository transaction under a
+   * row lock (`lockActiveAdmins`), so it stays correct when two admins act
+   * on each other at the same time (Business Spec §11).
    */
-  private async assertNotLastAdmin(
-    ctx: TenantCtx,
-    schoolId: string,
-    target: UserMembershipRow,
-    message: string,
-  ): Promise<void> {
-    if (target.role !== "school_admin" || target.status !== "active") return;
-    const others = await this.repo.countActiveAdmins(ctx, schoolId, target.id);
-    if (others === 0) throw new AppError("CONFLICT", message);
+  private assertGuardOutcome(
+    outcome: GuardedMembershipOutcome,
+    lastAdminMessage: string,
+  ): void {
+    if (outcome.kind === "not_found") throw new AppError("NOT_FOUND");
+    if (outcome.kind === "last_admin") {
+      throw new AppError("CONFLICT", lastAdminMessage);
+    }
   }
 
   /** Re-authentication for the role change (step-up, Business Spec §4.4). */
@@ -137,19 +142,15 @@ export class UsersService {
     }
     await this.assertReauthenticated(actorUserId, input.currentPassword);
     if (target.role === input.role) return toUserListItem(target);
-    await this.assertNotLastAdmin(
-      ctx,
-      schoolId,
-      target,
+    this.assertGuardOutcome(
+      await this.repo.updateRoleGuarded(
+        ctx,
+        schoolId,
+        membershipId,
+        input.role,
+      ),
       "The last School Admin cannot be demoted.",
     );
-    const updated = await this.repo.updateRole(
-      ctx,
-      schoolId,
-      membershipId,
-      input.role,
-    );
-    if (updated !== 1) throw new AppError("NOT_FOUND");
     await this.sessions.markReauthenticated(actorSessionId);
     await this.sessions.revokeAllForUser(target.userId, "role_changed");
     await this.audit.record({
@@ -172,23 +173,19 @@ export class UsersService {
     if (target.userId === actorUserId) {
       throw new AppError("CONFLICT", "You cannot suspend your own access.");
     }
-    await this.assertNotLastAdmin(
-      ctx,
-      schoolId,
-      target,
-      "The last School Admin cannot be suspended.",
-    );
-    if (target.status === "suspended") return toUserListItem(target);
     if (target.status === "removed") {
       throw new AppError("CONFLICT", "This membership was removed.");
     }
-    const updated = await this.repo.updateStatus(
-      ctx,
-      schoolId,
-      membershipId,
-      "suspended",
+    if (target.status === "suspended") return toUserListItem(target);
+    this.assertGuardOutcome(
+      await this.repo.updateStatusGuarded(
+        ctx,
+        schoolId,
+        membershipId,
+        "suspended",
+      ),
+      "The last School Admin cannot be suspended.",
     );
-    if (updated !== 1) throw new AppError("NOT_FOUND");
     await this.sessions.revokeAllForUser(target.userId, "membership_suspended");
     await this.audit.record({
       action: "membership.suspended",
@@ -208,13 +205,15 @@ export class UsersService {
   ): Promise<UserListItem> {
     const target = await this.loadMembership(ctx, schoolId, membershipId);
     if (target.status === "active") return toUserListItem(target);
-    const updated = await this.repo.updateStatus(
-      ctx,
-      schoolId,
-      membershipId,
-      "active",
+    this.assertGuardOutcome(
+      await this.repo.updateStatusGuarded(
+        ctx,
+        schoolId,
+        membershipId,
+        "active",
+      ),
+      "The last School Admin cannot be reactivated.",
     );
-    if (updated !== 1) throw new AppError("NOT_FOUND");
     await this.audit.record({
       action: "membership.reactivated",
       targetType: "membership",
@@ -239,20 +238,16 @@ export class UsersService {
     if (target.userId === actorUserId) {
       throw new AppError("CONFLICT", "You cannot remove your own access.");
     }
-    await this.assertNotLastAdmin(
-      ctx,
-      schoolId,
-      target,
+    if (target.status === "removed") return toUserListItem(target);
+    this.assertGuardOutcome(
+      await this.repo.updateStatusGuarded(
+        ctx,
+        schoolId,
+        membershipId,
+        "removed",
+      ),
       "The last School Admin cannot be removed.",
     );
-    if (target.status === "removed") return toUserListItem(target);
-    const updated = await this.repo.updateStatus(
-      ctx,
-      schoolId,
-      membershipId,
-      "removed",
-    );
-    if (updated !== 1) throw new AppError("NOT_FOUND");
     await this.sessions.revokeAllForUser(target.userId, "membership_removed");
     await this.audit.record({
       action: "membership.removed",

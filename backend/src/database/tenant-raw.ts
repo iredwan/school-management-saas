@@ -120,3 +120,30 @@ export async function findInvitationByTokenHash(
     FROM app.find_invitation(${tokenHash}::bytea)`;
   return rows[0] ?? null;
 }
+
+/**
+ * Row-locks every active `school_admin` membership of one school for the
+ * current transaction (P5-05 last-admin guard). The last-admin guard is a
+ * check-then-act rule ("does another active admin remain?" then update), so
+ * without a lock two admins demoting/suspending/removing each other
+ * concurrently would both see the other and leave the school with zero
+ * admins. `SELECT … FOR UPDATE` in a fixed `ORDER BY id` order serialises
+ * those transactions (and cannot deadlock on each other).
+ *
+ * Kept in this file because raw SQL is only allowed here (P1-08b); called
+ * inside `PrismaService.tenantTransaction()` so the RLS context is set.
+ */
+export async function lockActiveAdmins(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  schoolId: string,
+): Promise<string[]> {
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id
+      FROM school_memberships
+     WHERE school_id = ${schoolId}::uuid
+       AND role = 'school_admin'
+       AND status = 'active'
+     ORDER BY id
+     FOR UPDATE`;
+  return rows.map((row) => row.id);
+}

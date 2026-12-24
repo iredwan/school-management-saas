@@ -6,6 +6,7 @@ import {
   type NormalizedPageQuery,
 } from "../../common/pagination/pagination.js";
 import { PrismaService } from "../../database/prisma.service.js";
+import { lockActiveAdmins } from "../../database/tenant-raw.js";
 import type { TenantCtx } from "../../database/tenant-context.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
@@ -14,6 +15,16 @@ export interface UserListParams {
   readonly status?: MembershipStatus;
   readonly search?: string;
 }
+
+/**
+ * Outcome of a guarded membership mutation: the row was updated, did not
+ * exist in this school (`not_found`), or the change would leave the school
+ * without an active School Admin (`last_admin`).
+ */
+export type GuardedMembershipOutcome =
+  | { readonly kind: "updated" }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "last_admin" };
 
 export interface UserMembershipRow {
   readonly id: string;
@@ -122,48 +133,90 @@ export class UsersRepository {
     }) as Promise<UserMembershipRow | null>;
   }
 
-  countActiveAdmins(
-    ctx: TenantCtx,
-    schoolId: string,
-    exceptMembershipId?: string,
-  ): Promise<number> {
-    return this.db.forTenant(ctx).schoolMembership.count({
-      where: {
-        schoolId,
-        role: "school_admin",
-        status: "active",
-        ...(exceptMembershipId === undefined
-          ? {}
-          : { id: { not: exceptMembershipId } }),
-      },
-    });
-  }
-
-  /** Changes the role of a membership inside the active school (P5-05). */
-  async updateRole(
+  /**
+   * Changes the role of a membership inside the active school (P5-05).
+   *
+   * The last-admin guard runs in the same transaction under a row lock on
+   * every active admin of the school (`lockActiveAdmins` → `SELECT … FOR
+   * UPDATE`), so two admins demoting each other concurrently can never both
+   * pass the check: the second transaction waits for the first to commit and
+   * then sees that no other active admin remains (`last_admin`).
+   */
+  async updateRoleGuarded(
     ctx: TenantCtx,
     schoolId: string,
     membershipId: string,
     role: RoleKey,
-  ): Promise<number> {
-    const result = await this.db.forTenant(ctx).schoolMembership.updateMany({
-      where: { id: membershipId, schoolId },
-      data: { role },
+  ): Promise<GuardedMembershipOutcome> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      await lockActiveAdmins(tx, schoolId);
+      const target = await tx.schoolMembership.findFirst({
+        where: { id: membershipId, schoolId },
+        select: { id: true, role: true, status: true },
+      });
+      if (target === null) return { kind: "not_found" };
+      if (target.role === role) return { kind: "updated" };
+      if (
+        target.role === "school_admin" &&
+        target.status === "active" &&
+        role !== "school_admin"
+      ) {
+        const others = await tx.schoolMembership.count({
+          where: {
+            schoolId,
+            role: "school_admin",
+            status: "active",
+            id: { not: membershipId },
+          },
+        });
+        if (others === 0) return { kind: "last_admin" };
+      }
+      const result = await tx.schoolMembership.updateMany({
+        where: { id: membershipId, schoolId },
+        data: { role },
+      });
+      return result.count === 1 ? { kind: "updated" } : { kind: "not_found" };
     });
-    return result.count;
   }
 
-  /** Suspends, reactivates or removes a membership (never hard-deleted). */
-  async updateStatus(
+  /**
+   * Suspends, reactivates or removes a membership (never hard-deleted) with
+   * the same locked last-admin guard as `updateRoleGuarded`.
+   */
+  async updateStatusGuarded(
     ctx: TenantCtx,
     schoolId: string,
     membershipId: string,
     status: MembershipStatus,
-  ): Promise<number> {
-    const result = await this.db.forTenant(ctx).schoolMembership.updateMany({
-      where: { id: membershipId, schoolId },
-      data: { status },
+  ): Promise<GuardedMembershipOutcome> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      await lockActiveAdmins(tx, schoolId);
+      const target = await tx.schoolMembership.findFirst({
+        where: { id: membershipId, schoolId },
+        select: { id: true, role: true, status: true },
+      });
+      if (target === null) return { kind: "not_found" };
+      if (target.status === status) return { kind: "updated" };
+      const leavesAdminPool =
+        target.role === "school_admin" &&
+        target.status === "active" &&
+        status !== "active";
+      if (leavesAdminPool) {
+        const others = await tx.schoolMembership.count({
+          where: {
+            schoolId,
+            role: "school_admin",
+            status: "active",
+            id: { not: membershipId },
+          },
+        });
+        if (others === 0) return { kind: "last_admin" };
+      }
+      const result = await tx.schoolMembership.updateMany({
+        where: { id: membershipId, schoolId },
+        data: { status },
+      });
+      return result.count === 1 ? { kind: "updated" } : { kind: "not_found" };
     });
-    return result.count;
   }
 }
