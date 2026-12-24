@@ -17,6 +17,7 @@ import { SessionGuard } from "./modules/auth/guards/session.guard.js";
 import { VerifiedEmailGuard } from "./modules/auth/guards/verified-email.guard.js";
 import { MailModule } from "./modules/mail/mail.module.js";
 import { SchoolsModule } from "./modules/schools/schools.module.js";
+import { FilesModule } from "./modules/files/files.module.js";
 import { MembershipsModule } from "./modules/memberships/memberships.module.js";
 import { InvitationsModule } from "./modules/memberships/invitations.module.js";
 import { TenantGuard } from "./modules/memberships/tenant.guard.js";
@@ -36,6 +37,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     SchoolsModule,
     MembershipsModule,
     InvitationsModule,
+    FilesModule,
     SchedulerModule,
   ],
   controllers: [HealthController],
