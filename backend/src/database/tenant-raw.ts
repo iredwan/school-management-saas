@@ -169,6 +169,70 @@ export async function tryAdvisoryLock(
  * `INSERT … ON CONFLICT` update is race-safe. Kept in this file because raw
  * SQL is only allowed here (P1-08b).
  */
+/** Locks one payment row for the current transaction (P10-04 verify/void). */
+export async function lockPaymentRow(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  paymentId: string,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
+  return rows.length === 1;
+}
+
+/** Locks invoice rows in a fixed order for the current transaction (P10-04). */
+export async function lockInvoiceRows(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  invoiceIds: readonly string[],
+): Promise<string[]> {
+  if (invoiceIds.length === 0) return [];
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM student_invoices
+     WHERE id = ANY(${[...invoiceIds]}::uuid[])
+     ORDER BY id
+     FOR UPDATE`;
+  return rows.map((row) => row.id);
+}
+
+export interface InvoiceBalanceRow {
+  readonly invoice_id: string;
+  readonly payable: string;
+  readonly paid: string;
+  readonly outstanding: string;
+}
+
+/** Reads server-computed balances from the invoice_balances view (P10-01). */
+export async function invoiceBalances(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  invoiceIds: readonly string[],
+): Promise<Map<string, InvoiceBalanceRow>> {
+  const result = new Map<string, InvoiceBalanceRow>();
+  if (invoiceIds.length === 0) return result;
+  const rows = await tx.$queryRaw<InvoiceBalanceRow[]>`
+    SELECT invoice_id, payable::text AS payable, paid::text AS paid,
+           outstanding::text AS outstanding
+      FROM invoice_balances
+     WHERE invoice_id = ANY(${[...invoiceIds]}::uuid[])`;
+  for (const row of rows) result.set(row.invoice_id, row);
+  return result;
+}
+
+/** Reads unallocated credit per payment from the payment_unallocated view. */
+export async function paymentUnallocatedMap(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  paymentIds: readonly string[],
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  if (paymentIds.length === 0) return result;
+  const rows = await tx.$queryRaw<
+    Array<{ payment_id: string; unallocated: string }>
+  >`
+    SELECT payment_id, unallocated::text AS unallocated
+      FROM payment_unallocated
+     WHERE payment_id = ANY(${[...paymentIds]}::uuid[])`;
+  for (const row of rows) result.set(row.payment_id, row.unallocated);
+  return result;
+}
+
 export async function nextNumber(
   tx: Pick<PrismaClient, "$queryRaw">,
   schoolId: string,

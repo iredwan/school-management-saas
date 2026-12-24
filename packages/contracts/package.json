@@ -68,6 +68,10 @@
     "./attendance": {
       "types": "./dist/attendance/index.d.ts",
       "import": "./dist/attendance/index.js"
+    },
+    "./fees": {
+      "types": "./dist/fees/index.d.ts",
+      "import": "./dist/fees/index.js"
     }
   },
   "scripts": {
