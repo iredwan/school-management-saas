@@ -40,8 +40,14 @@ import {
   ExamsRepository,
   type ExamRow,
   type MarkRow as MarkRowRecord,
+  type ResultUpsertRow,
   type ScaleRow,
 } from "./exams.repository.js";
+import {
+  assignRanks,
+  calculateResult,
+  type CalcBand,
+} from "./result-calculator.js";
 
 export interface ExamsCaller {
   readonly userId: string;
@@ -495,14 +501,33 @@ export class ExamsService {
     if (!canTransition(from, to)) {
       throw conflict(`An exam cannot move from ${from} to ${to}.`);
     }
-    await this.repo.setExamStatus(ctx, id, {
-      status: to,
-      ...(to === "published"
-        ? { publishedById: caller.userId, publishedAt: new Date() }
-        : {}),
-    });
+    if (ctx.schoolId === undefined) throw new AppError("FORBIDDEN");
+    const schoolId = ctx.schoolId;
+
+    if (to === "preview") {
+      await this.calculatePreview(ctx, schoolId, existing);
+    }
+    if (to === "published") {
+      const resultCount = await this.repo.countResults(ctx, id);
+      const publishedAt = new Date();
+      await this.repo.publishResults(ctx, id, publishedAt);
+      await this.repo.setExamStatus(ctx, id, {
+        status: "published",
+        publishedById: caller.userId,
+        publishedAt,
+      });
+      await this.audit.record({
+        action: "exam.published",
+        targetType: "exam",
+        targetId: id,
+        summary: { from, to, resultCount },
+      });
+      return this.getExam(ctx, id);
+    }
+
+    await this.repo.setExamStatus(ctx, id, { status: to });
     await this.audit.record({
-      action: to === "published" ? "exam.published" : "exam.status_changed",
+      action: "exam.status_changed",
       targetType: "exam",
       targetId: id,
       summary: { from, to },
@@ -679,5 +704,119 @@ export class ExamsService {
       );
     }
     return { saved: outcome.saved.map(toMarkRow) };
+  }
+
+  // -------------------------------------------------------------------------
+  // Result calculation (P11-04)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Deterministic preview calculation (P11-04): every roster student with at
+   * least one mark row gets an `exam_results` row whose grade comes from the
+   * exam's grading scale, whose `scale_snapshot` freezes the bands used and
+   * whose `rank` is the standard competition rank by percentage. Idempotent:
+   * running the preview again overwrites the same rows with the same values.
+   */
+  private async calculatePreview(
+    ctx: TenantCtx,
+    schoolId: string,
+    exam: ExamRow,
+  ): Promise<{
+    resultCount: number;
+    missingMarks: number;
+    studentsWithoutMarks: number;
+  }> {
+    const [scale, roster, marks] = await Promise.all([
+      this.repo.findScale(ctx, exam.gradingScaleId),
+      this.repo.listRoster(ctx, {
+        academicYearId: exam.academicYearId,
+        classId: exam.classId,
+      }),
+      this.repo.listMarksForExam(ctx, exam.id),
+    ]);
+    if (scale === null) {
+      throw validation({
+        gradingScaleId: "The exam's grading scale is missing.",
+      });
+    }
+    const bands: CalcBand[] = scale.bands.map((band) => ({
+      minPercent: normalizeDecimal(band.minPercent.toString()),
+      maxPercent: normalizeDecimal(band.maxPercent.toString()),
+      gradeLabel: band.gradeLabel,
+      gradePoint: normalizeDecimal(band.gradePoint.toString()),
+      isPass: band.isPass,
+    }));
+    const subjects = exam.subjects.map((subject) => ({
+      id: subject.id,
+      maxMarks: normalizeDecimal(subject.maxMarks.toString()),
+      passMarks: normalizeDecimal(subject.passMarks.toString()),
+    }));
+    const marksByStudent = new Map<string, MarkRowRecord[]>();
+    for (const mark of marks) {
+      const list = marksByStudent.get(mark.studentId) ?? [];
+      list.push(mark);
+      marksByStudent.set(mark.studentId, list);
+    }
+
+    const calculated: Array<{
+      studentId: string;
+      enrollmentId: string;
+      result: ReturnType<typeof calculateResult>;
+    }> = [];
+    let missingMarks = 0;
+    let studentsWithoutMarks = 0;
+    for (const student of roster) {
+      const studentMarks = marksByStudent.get(student.studentId) ?? [];
+      if (studentMarks.length === 0) {
+        studentsWithoutMarks += 1;
+        continue;
+      }
+      missingMarks += exam.subjects.filter(
+        (subject) =>
+          !studentMarks.some((mark) => mark.examSubjectId === subject.id),
+      ).length;
+      const result = calculateResult({
+        subjects,
+        marks: studentMarks.map((mark) => ({
+          examSubjectId: mark.examSubjectId,
+          status: mark.status,
+          marksObtained:
+            mark.marksObtained === null
+              ? null
+              : normalizeDecimal(mark.marksObtained.toString()),
+        })),
+        bands,
+      });
+      calculated.push({
+        studentId: student.studentId,
+        enrollmentId: student.enrollmentId,
+        result,
+      });
+    }
+
+    const ranks = assignRanks(
+      calculated.map((entry) => entry.result.percentage),
+    );
+    const calculatedAt = new Date();
+    const snapshot = bands.map((band) => ({ ...band }));
+    const rows: ResultUpsertRow[] = calculated.map((entry, index) => ({
+      schoolId,
+      studentId: entry.studentId,
+      enrollmentId: entry.enrollmentId,
+      totalMarks: entry.result.totalMarks,
+      percentage: entry.result.percentage,
+      gradeLabel: entry.result.gradeLabel,
+      gradePoint: entry.result.gradePoint,
+      isPass: entry.result.isPass,
+      rank: ranks[index] ?? 0,
+      scaleSnapshot: snapshot,
+      calculatedAt,
+    }));
+    await this.repo.upsertResults(ctx, exam.id, rows, false);
+    return {
+      resultCount: rows.length,
+      missingMarks,
+      studentsWithoutMarks,
+    };
   }
 }

@@ -1,0 +1,275 @@
+{
+  "description": "Golden file for the deterministic result calculation (P11-04). Bands follow the default Bangladeshi GPA-5 scale.",
+  "bands": [
+    {
+      "minPercent": "80",
+      "maxPercent": "100",
+      "gradeLabel": "A+",
+      "gradePoint": "5.00",
+      "isPass": true
+    },
+    {
+      "minPercent": "70",
+      "maxPercent": "79.99",
+      "gradeLabel": "A",
+      "gradePoint": "4.00",
+      "isPass": true
+    },
+    {
+      "minPercent": "60",
+      "maxPercent": "69.99",
+      "gradeLabel": "A-",
+      "gradePoint": "3.50",
+      "isPass": true
+    },
+    {
+      "minPercent": "50",
+      "maxPercent": "59.99",
+      "gradeLabel": "B",
+      "gradePoint": "3.00",
+      "isPass": true
+    },
+    {
+      "minPercent": "40",
+      "maxPercent": "49.99",
+      "gradeLabel": "C",
+      "gradePoint": "2.00",
+      "isPass": true
+    },
+    {
+      "minPercent": "33",
+      "maxPercent": "39.99",
+      "gradeLabel": "D",
+      "gradePoint": "1.00",
+      "isPass": true
+    },
+    {
+      "minPercent": "0",
+      "maxPercent": "32.99",
+      "gradeLabel": "F",
+      "gradePoint": "0.00",
+      "isPass": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "all present, high score",
+      "subjects": [
+        { "id": "s1", "maxMarks": "100", "passMarks": "33" },
+        { "id": "s2", "maxMarks": "80", "passMarks": "30" }
+      ],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "85" },
+        { "examSubjectId": "s2", "status": "present", "marksObtained": "60" }
+      ],
+      "expected": {
+        "totalMarks": "145.00",
+        "totalMax": "180.00",
+        "percentage": "80.56",
+        "gradeLabel": "A+",
+        "gradePoint": "5.00",
+        "isPass": true,
+        "hasAbsent": false,
+        "hasWithheld": false,
+        "subjectFailure": false,
+        "bandMatched": true
+      }
+    },
+    {
+      "name": "repeating decimal rounds half-up and a failed subject fails the result",
+      "subjects": [
+        { "id": "s1", "maxMarks": "100", "passMarks": "33" },
+        { "id": "s2", "maxMarks": "100", "passMarks": "33" },
+        { "id": "s3", "maxMarks": "100", "passMarks": "33" }
+      ],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "100" },
+        { "examSubjectId": "s2", "status": "present", "marksObtained": "100" },
+        { "examSubjectId": "s3", "status": "present", "marksObtained": "0" }
+      ],
+      "expected": {
+        "totalMarks": "200.00",
+        "totalMax": "300.00",
+        "percentage": "66.67",
+        "gradeLabel": "A-",
+        "gradePoint": "3.50",
+        "isPass": false,
+        "hasAbsent": false,
+        "hasWithheld": false,
+        "subjectFailure": true,
+        "bandMatched": true
+      }
+    },
+    {
+      "name": "absent counts zero against the maximum and fails the result",
+      "subjects": [
+        { "id": "s1", "maxMarks": "100", "passMarks": "33" },
+        { "id": "s2", "maxMarks": "100", "passMarks": "33" }
+      ],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "100" },
+        { "examSubjectId": "s2", "status": "absent", "marksObtained": null }
+      ],
+      "expected": {
+        "totalMarks": "100.00",
+        "totalMax": "200.00",
+        "percentage": "50.00",
+        "gradeLabel": "B",
+        "gradePoint": "3.00",
+        "isPass": false,
+        "hasAbsent": true,
+        "hasWithheld": false,
+        "subjectFailure": false,
+        "bandMatched": true
+      }
+    },
+    {
+      "name": "withheld is excluded from both totals and fails the result",
+      "subjects": [
+        { "id": "s1", "maxMarks": "100", "passMarks": "33" },
+        { "id": "s2", "maxMarks": "100", "passMarks": "33" }
+      ],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "100" },
+        { "examSubjectId": "s2", "status": "withheld", "marksObtained": null }
+      ],
+      "expected": {
+        "totalMarks": "100.00",
+        "totalMax": "100.00",
+        "percentage": "100.00",
+        "gradeLabel": "A+",
+        "gradePoint": "5.00",
+        "isPass": false,
+        "hasAbsent": false,
+        "hasWithheld": true,
+        "subjectFailure": false,
+        "bandMatched": true
+      }
+    },
+    {
+      "name": "exact pass boundary (33%) with subject pass marks",
+      "subjects": [
+        { "id": "s1", "maxMarks": "50", "passMarks": "16.5" },
+        { "id": "s2", "maxMarks": "50", "passMarks": "16.5" }
+      ],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "16.5" },
+        { "examSubjectId": "s2", "status": "present", "marksObtained": "16.5" }
+      ],
+      "expected": {
+        "totalMarks": "33.00",
+        "totalMax": "100.00",
+        "percentage": "33.00",
+        "gradeLabel": "D",
+        "gradePoint": "1.00",
+        "isPass": true,
+        "hasAbsent": false,
+        "hasWithheld": false,
+        "subjectFailure": false,
+        "bandMatched": true
+      }
+    },
+    {
+      "name": "half-up rounding at the third decimal (0.125 → 0.13)",
+      "subjects": [{ "id": "s1", "maxMarks": "8.00", "passMarks": "0" }],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "0.01" }
+      ],
+      "expected": {
+        "totalMarks": "0.01",
+        "totalMax": "8.00",
+        "percentage": "0.13",
+        "gradeLabel": "F",
+        "gradePoint": "0.00",
+        "isPass": false,
+        "hasAbsent": false,
+        "hasWithheld": false,
+        "subjectFailure": false,
+        "bandMatched": true
+      }
+    },
+    {
+      "name": "decimal marks and subject pass check",
+      "subjects": [{ "id": "s1", "maxMarks": "75", "passMarks": "25" }],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "33.33" }
+      ],
+      "expected": {
+        "totalMarks": "33.33",
+        "totalMax": "75.00",
+        "percentage": "44.44",
+        "gradeLabel": "C",
+        "gradePoint": "2.00",
+        "isPass": true,
+        "hasAbsent": false,
+        "hasWithheld": false,
+        "subjectFailure": false,
+        "bandMatched": true
+      }
+    },
+    {
+      "name": "percentage outside every band is unmatched and fails",
+      "subjects": [{ "id": "s1", "maxMarks": "100", "passMarks": "33" }],
+      "marks": [
+        { "examSubjectId": "s1", "status": "present", "marksObtained": "60" }
+      ],
+      "bands": [
+        {
+          "minPercent": "80",
+          "maxPercent": "100",
+          "gradeLabel": "A+",
+          "gradePoint": "5.00",
+          "isPass": true
+        },
+        {
+          "minPercent": "0",
+          "maxPercent": "39.99",
+          "gradeLabel": "F",
+          "gradePoint": "0.00",
+          "isPass": false
+        }
+      ],
+      "expected": {
+        "totalMarks": "60.00",
+        "totalMax": "100.00",
+        "percentage": "60.00",
+        "gradeLabel": "",
+        "gradePoint": "0.00",
+        "isPass": false,
+        "hasAbsent": false,
+        "hasWithheld": false,
+        "subjectFailure": false,
+        "bandMatched": false
+      }
+    },
+    {
+      "name": "no marks at all evaluates to zero and fails",
+      "subjects": [{ "id": "s1", "maxMarks": "100", "passMarks": "33" }],
+      "marks": [],
+      "expected": {
+        "totalMarks": "0.00",
+        "totalMax": "0.00",
+        "percentage": "0.00",
+        "gradeLabel": "F",
+        "gradePoint": "0.00",
+        "isPass": false,
+        "hasAbsent": false,
+        "hasWithheld": false,
+        "subjectFailure": false,
+        "bandMatched": true
+      }
+    }
+  ],
+  "ranks": [
+    {
+      "name": "standard competition ranking with ties",
+      "percentages": ["80.00", "90.00", "90.00", "50.00"],
+      "expected": [3, 1, 1, 4]
+    },
+    {
+      "name": "rank order is independent of input order",
+      "percentages": ["33.00", "66.67", "66.67"],
+      "expected": [3, 1, 1]
+    }
+  ]
+}

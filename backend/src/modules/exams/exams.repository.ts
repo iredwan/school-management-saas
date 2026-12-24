@@ -568,6 +568,282 @@ export class ExamsRepository {
       return { saved, conflictKeys };
     });
   }
+
+  // -------------------------------------------------------------------------
+  // Results (P11-04..P11-06)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Upserts the calculated results of one exam. `publishedAt` stays unchanged
+   * unless `publish` is true (the publish step stamps it).
+   */
+  async upsertResults(
+    ctx: TenantCtx,
+    examId: string,
+    rows: readonly ResultUpsertRow[],
+    publish: boolean,
+  ): Promise<void> {
+    await this.db.tenantTransaction(ctx, async (tx) => {
+      for (const row of rows) {
+        await tx.examResult.upsert({
+          where: {
+            examId_studentId: { examId, studentId: row.studentId },
+          },
+          create: {
+            schoolId: row.schoolId,
+            examId,
+            studentId: row.studentId,
+            enrollmentId: row.enrollmentId,
+            totalMarks: row.totalMarks,
+            percentage: row.percentage,
+            gradeLabel: row.gradeLabel,
+            gradePoint: row.gradePoint,
+            isPass: row.isPass,
+            rank: row.rank,
+            scaleSnapshot: row.scaleSnapshot,
+            calculatedAt: row.calculatedAt,
+            publishedAt: publish ? row.calculatedAt : null,
+          },
+          update: {
+            enrollmentId: row.enrollmentId,
+            totalMarks: row.totalMarks,
+            percentage: row.percentage,
+            gradeLabel: row.gradeLabel,
+            gradePoint: row.gradePoint,
+            isPass: row.isPass,
+            rank: row.rank,
+            scaleSnapshot: row.scaleSnapshot,
+            calculatedAt: row.calculatedAt,
+            ...(publish ? { publishedAt: row.calculatedAt } : {}),
+          },
+        });
+      }
+    });
+  }
+
+  countResults(ctx: TenantCtx, examId: string): Promise<number> {
+    return this.db.forTenant(ctx).examResult.count({ where: { examId } });
+  }
+
+  async publishResults(
+    ctx: TenantCtx,
+    examId: string,
+    publishedAt: Date,
+  ): Promise<void> {
+    await this.db.tenantTransaction(ctx, async (tx) => {
+      await tx.examResult.updateMany({
+        where: { examId },
+        data: { publishedAt },
+      });
+    });
+  }
+
+  async listExamResults(ctx: TenantCtx, examId: string): Promise<ResultRow[]> {
+    return this.db.forTenant(ctx).examResult.findMany({
+      where: { examId },
+      include: RESULT_INCLUDE,
+      orderBy: [{ percentage: "desc" }, { id: "asc" }],
+    });
+  }
+
+  async updateResult(
+    ctx: TenantCtx,
+    id: string,
+    data: {
+      totalMarks: string;
+      percentage: string;
+      gradeLabel: string;
+      gradePoint: string;
+      isPass: boolean;
+      rank: number | null;
+      calculatedAt: Date;
+    },
+  ): Promise<void> {
+    await this.db.tenantTransaction(ctx, async (tx) => {
+      await tx.examResult.update({ where: { id }, data });
+    });
+  }
+
+  async listResultsPage(
+    ctx: TenantCtx,
+    schoolId: string,
+    query: {
+      page: number;
+      pageSize: number;
+      search?: string;
+      sortBy?: string;
+      sortOrder: "asc" | "desc";
+      examId?: string;
+      academicYearId?: string;
+      classId?: string;
+      sectionId?: string;
+      subjectId?: string;
+      published?: boolean;
+      scopeClassIds?: readonly string[] | null;
+    },
+  ): Promise<{ rows: ResultRow[]; total: number }> {
+    if (
+      query.scopeClassIds !== null &&
+      query.scopeClassIds !== undefined &&
+      query.scopeClassIds.length === 0
+    ) {
+      return { rows: [], total: 0 };
+    }
+    const and: Prisma.ExamResultWhereInput[] = [{ schoolId }];
+    if (query.examId !== undefined) and.push({ examId: query.examId });
+    if (query.academicYearId !== undefined) {
+      and.push({ exam: { academicYearId: query.academicYearId } });
+    }
+    if (query.classId !== undefined) {
+      and.push({ exam: { classId: query.classId } });
+    }
+    if (query.sectionId !== undefined) {
+      and.push({ enrollment: { sectionId: query.sectionId } });
+    }
+    if (query.subjectId !== undefined) {
+      and.push({
+        exam: { subjects: { some: { subjectId: query.subjectId } } },
+      });
+    }
+    if (query.published !== undefined) {
+      and.push(
+        query.published
+          ? { publishedAt: { not: null } }
+          : { publishedAt: null },
+      );
+    }
+    if (query.scopeClassIds !== null && query.scopeClassIds !== undefined) {
+      and.push({ exam: { classId: { in: [...query.scopeClassIds] } } });
+    }
+    if (query.search !== undefined) {
+      const escaped = escapeLike(query.search);
+      and.push({
+        OR: [
+          { student: { fullName: { contains: escaped, mode: "insensitive" } } },
+          {
+            student: {
+              studentCode: { contains: escaped, mode: "insensitive" },
+            },
+          },
+        ],
+      });
+    }
+    const where: Prisma.ExamResultWhereInput = { AND: and };
+    const args = paginationArgs({ page: query.page, pageSize: query.pageSize });
+    const sortBy = query.sortBy ?? "percentage";
+    const orderBy: Prisma.ExamResultOrderByWithRelationInput[] =
+      sortBy === "studentName"
+        ? [{ student: { fullName: query.sortOrder } }, { id: query.sortOrder }]
+        : [{ [sortBy]: query.sortOrder }, { id: query.sortOrder }];
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      const [total, rows] = await Promise.all([
+        tx.examResult.count({ where }),
+        tx.examResult.findMany({
+          where,
+          include: RESULT_INCLUDE,
+          orderBy,
+          skip: args.skip,
+          take: args.take,
+        }),
+      ]);
+      return { rows, total };
+    });
+  }
+
+  findResult(
+    ctx: TenantCtx,
+    examId: string,
+    studentId: string,
+  ): Promise<ResultRow | null> {
+    return this.db.forTenant(ctx).examResult.findUnique({
+      where: { examId_studentId: { examId, studentId } },
+      include: RESULT_INCLUDE,
+    });
+  }
+
+  async insertCorrection(
+    ctx: TenantCtx,
+    data: {
+      schoolId: string;
+      examId: string;
+      studentId: string;
+      examSubjectId: string;
+      oldStatus: "present" | "absent" | "withheld";
+      newStatus: "present" | "absent" | "withheld";
+      oldMarks: string | null;
+      newMarks: string | null;
+      reason: string;
+      correctedById: string;
+    },
+  ): Promise<CorrectionRow> {
+    return this.db.forTenant(ctx).resultCorrection.create({
+      data,
+      include: {
+        examSubject: { select: { subject: { select: { name: true } } } },
+        correctedBy: { select: { name: true } },
+      },
+    });
+  }
+
+  listCorrections(ctx: TenantCtx, examId: string): Promise<CorrectionRow[]> {
+    return this.db.forTenant(ctx).resultCorrection.findMany({
+      where: { examId },
+      include: {
+        examSubject: { select: { subject: { select: { name: true } } } },
+        correctedBy: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+}
+
+export const RESULT_INCLUDE = {
+  exam: {
+    select: {
+      name: true,
+      status: true,
+      academicYearId: true,
+      classId: true,
+      academicYear: { select: { name: true } },
+      class: { select: { name: true } },
+    },
+  },
+  student: { select: { studentCode: true, fullName: true } },
+  enrollment: {
+    select: {
+      sectionId: true,
+      section: { select: { name: true } },
+    },
+  },
+} as const;
+
+export type ResultRow = Prisma.ExamResultGetPayload<{
+  include: typeof RESULT_INCLUDE;
+}>;
+
+export type CorrectionRow = Prisma.ResultCorrectionGetPayload<{
+  include: {
+    examSubject: { select: { subject: { select: { name: true } } } };
+    correctedBy: { select: { name: true } };
+  };
+}>;
+
+export interface ResultWriteRow {
+  readonly studentId: string;
+  readonly enrollmentId: string;
+  readonly totalMarks: string;
+  readonly percentage: string;
+  readonly gradeLabel: string;
+  readonly gradePoint: string;
+  readonly isPass: boolean;
+  readonly rank: number;
+  readonly scaleSnapshot: Prisma.InputJsonValue;
+  readonly calculatedAt: Date;
+}
+
+/** Result row written by the calculation service (P11-04). */
+export interface ResultUpsertRow extends ResultWriteRow {
+  readonly schoolId: string;
 }
 
 /** Mark row written by the marks-entry endpoint (P11-03). */
