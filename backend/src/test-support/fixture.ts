@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import pg from "pg";
@@ -72,9 +72,6 @@ export class P5Fixture {
     for (const [key, value] of Object.entries(TEST_ENV)) {
       process.env[key] = value;
     }
-    // P6-02: the storage driver requires its private directory to exist.
-    const storageDir = TEST_ENV.STORAGE_LOCAL_DIR;
-    if (storageDir !== undefined) mkdirSync(storageDir, { recursive: true });
     const config = testConfig({
       DATABASE_URL: appUrl,
       LOG_LEVEL: "silent",
