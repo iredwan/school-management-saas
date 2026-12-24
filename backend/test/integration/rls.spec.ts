@@ -108,7 +108,10 @@ async function countRows(
 // column is id). Kept as a literal list so a new tenant table without RLS
 // fails the inventory test instead of being silently skipped.
 const TENANT_TABLES = [
+  { table: "academic_years", col: "school_id" },
   { table: "audit_logs", col: "school_id" },
+  { table: "class_subjects", col: "school_id" },
+  { table: "classes", col: "school_id" },
   { table: "file_asset_variants", col: "school_id" },
   { table: "file_assets", col: "school_id" },
   { table: "idempotency_keys", col: "school_id" },
@@ -117,6 +120,8 @@ const TENANT_TABLES = [
   { table: "school_memberships", col: "school_id" },
   { table: "school_settings", col: "school_id" },
   { table: "schools", col: "id" },
+  { table: "sections", col: "school_id" },
+  { table: "subjects", col: "school_id" },
   { table: "user_invitations", col: "school_id" },
 ] as const;
 
@@ -283,6 +288,46 @@ beforeAll(async () => {
      VALUES ($1, $2, '96', $3, 256, 96, 96)`,
     [fx.schoolB, fileB[0].id, `rls-variant-b-${runId}`],
   );
+  // P7-01: one academic year, class, section, subject and class-subject link
+  // per school (05_Schema §3.3).
+  const academicSeed: Array<{
+    ctx: Ctx;
+    schoolId: string;
+  }> = [];
+  academicSeed.push({ ctx: ctxA, schoolId: fx.schoolA });
+  academicSeed.push({ ctx: ctxB, schoolId: fx.schoolB });
+  for (const [index, seed] of academicSeed.entries()) {
+    const suffix = index === 0 ? "a" : "b";
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO academic_years (school_id, name, starts_on, ends_on, is_current)
+       VALUES ($1, $2, '2026-01-01', '2026-12-31', true)`,
+      [seed.schoolId, `P7 Year ${suffix}`],
+    );
+    const classRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO classes (school_id, name, code) VALUES ($1, 'Class 6', 'C6') RETURNING id`,
+      [seed.schoolId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO sections (school_id, class_id, name, capacity)
+       VALUES ($1, $2, 'A', 40)`,
+      [seed.schoolId, classRow[0].id],
+    );
+    const subjectRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO subjects (school_id, name, code) VALUES ($1, 'Mathematics', 'MATH') RETURNING id`,
+      [seed.schoolId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO class_subjects (school_id, class_id, subject_id)
+       VALUES ($1, $2, $3)`,
+      [seed.schoolId, classRow[0].id, subjectRow[0].id],
+    );
+  }
+
   await ownerQ(
     ctxA,
     `INSERT INTO audit_logs (school_id, actor_user_id, action) VALUES ($1, $2, 'student.create')`,
@@ -374,6 +419,11 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "report_exports",
       "file_assets",
       "file_asset_variants",
+      "academic_years",
+      "classes",
+      "sections",
+      "subjects",
+      "class_subjects",
     ]) {
       expect(byTable.get(table), table).toEqual([
         "platform_read:SELECT",
@@ -501,6 +551,16 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
         `SELECT status::text AS status FROM report_exports WHERE school_id = $1`,
         [fx.schoolB],
       );
+      const [academicYear] = await ownerQ<{ name: string }>(
+        ctxB,
+        `SELECT name FROM academic_years WHERE school_id = $1`,
+        [fx.schoolB],
+      );
+      const [classRow] = await ownerQ<{ name: string }>(
+        ctxB,
+        `SELECT name FROM classes WHERE school_id = $1`,
+        [fx.schoolB],
+      );
       return {
         school: school.name,
         hours: settings.hours,
@@ -509,6 +569,8 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
         nextValue: sequence.next_value,
         statusCode: idem.status_code,
         exportStatus: report.status,
+        academicYear: academicYear.name,
+        className: classRow.name,
       };
     };
 
@@ -521,6 +583,8 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
       nextValue: "1",
       statusCode: null,
       exportStatus: "processing",
+      academicYear: "P7 Year b",
+      className: "Class 6",
     });
 
     const attacks: Array<{ table: string; update: string; del: string }> = [
@@ -563,6 +627,31 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
         table: "file_asset_variants",
         update: `UPDATE file_asset_variants SET bytes = 1 WHERE school_id = $1`,
         del: `DELETE FROM file_asset_variants WHERE school_id = $1`,
+      },
+      {
+        table: "academic_years",
+        update: `UPDATE academic_years SET name = 'Hijacked Year' WHERE school_id = $1`,
+        del: `DELETE FROM academic_years WHERE school_id = $1`,
+      },
+      {
+        table: "classes",
+        update: `UPDATE classes SET name = 'Hijacked Class' WHERE school_id = $1`,
+        del: `DELETE FROM classes WHERE school_id = $1`,
+      },
+      {
+        table: "sections",
+        update: `UPDATE sections SET name = 'Hijacked Section' WHERE school_id = $1`,
+        del: `DELETE FROM sections WHERE school_id = $1`,
+      },
+      {
+        table: "subjects",
+        update: `UPDATE subjects SET name = 'Hijacked Subject' WHERE school_id = $1`,
+        del: `DELETE FROM subjects WHERE school_id = $1`,
+      },
+      {
+        table: "class_subjects",
+        update: `UPDATE class_subjects SET subject_id = subject_id WHERE school_id = $1`,
+        del: `DELETE FROM class_subjects WHERE school_id = $1`,
       },
       {
         table: "schools",
@@ -636,6 +725,32 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
           Buffer.from(`p6-cross-${runId}`),
           fx.userA,
         ],
+      },
+      {
+        label: "academic_years",
+        sql: `INSERT INTO academic_years (school_id, name, starts_on, ends_on)
+              VALUES ($1, 'Cross Year', '2030-01-01', '2030-12-31')`,
+        values: [fx.schoolB],
+      },
+      {
+        label: "classes",
+        sql: `INSERT INTO classes (school_id, name, code) VALUES ($1, 'Cross Class', 'XC')`,
+        values: [fx.schoolB],
+      },
+      {
+        label: "subjects",
+        sql: `INSERT INTO subjects (school_id, name, code) VALUES ($1, 'Cross Subject', 'XS')`,
+        values: [fx.schoolB],
+      },
+      {
+        label: "sections",
+        sql: `INSERT INTO sections (school_id, class_id, name) VALUES ($1, $2, 'X')`,
+        values: [fx.schoolB, randomUUID()],
+      },
+      {
+        label: "class_subjects",
+        sql: `INSERT INTO class_subjects (school_id, class_id, subject_id) VALUES ($1, $2, $3)`,
+        values: [fx.schoolB, randomUUID(), randomUUID()],
       },
     ];
 

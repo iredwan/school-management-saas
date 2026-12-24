@@ -58,14 +58,15 @@ asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
 | Group | Count | Introduced by | Purpose |
 |---|---|---|---|
 | Extensions `btree_gist`, `pg_trgm` | 2 | `20261123000000_init_extensions_and_functions` (P1-01) | exclusion constraints, fuzzy search indexes (future tables) |
+| `EXCLUDE` constraints | 1 | P7-01 (`academic_years_no_overlap`) | academic-year date ranges cannot overlap inside a school (US-010) |
 | Schema `app` + 9 functions | 10 | P1-01 (`current_school_id`, `current_user_id`, `platform_mode`, `set_updated_at`, `deny_mutation`), P1-04 (`next_number`), P1-07 (`apply_tenant_isolation`), P2-13 (`purge_expired`), P5-04 (`find_invitation`) | RLS context readers, timestamp trigger, audit immutability, per-school sequences, RLS helper, expired-row housekeeping |
-| `CHECK` constraints | 11 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape |
-| Partial indexes | 4 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions |
-| Triggers | 17 | P1-03/P1-04/P1-06 (`*_set_updated_at`, 16 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
-| RLS flags + policies | 8 tables / 19 policies | P1-07, P2-13 | `tenant_isolation` + `platform_read` for the 5 standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
+| `CHECK` constraints | 19 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs), P6-01 (file_assets, file_asset_variants), P7-01 (academic_years, sections) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape, date range, positive capacity |
+| Partial indexes | 7 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`), P6-01 (`file_assets_school_linked_idx`, `file_assets_orphan_idx`), P7-01 (`academic_years_one_current_key`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions, one current academic year |
+| Triggers | 24 | P1-03/P1-04/P1-06/P6-01/P7-01 (`*_set_updated_at`, 23 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
+| RLS flags + policies | 15 tables / 33 policies | P1-07, P2-13, P6-01, P7-01 | `tenant_isolation` + `platform_read` for the standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
 
-Deferred custom objects (add them here when their migration lands): `EXCLUDE` constraints and trigram GIN
-indexes (P7/P8/P11), `invoice_balances` view + `payment_unallocated` (P10-01), `exam_marks_max_check` trigger (P11-01).
+Deferred custom objects (add them here when their migration lands): trigram GIN indexes (P8/P11),
+`invoice_balances` view + `payment_unallocated` (P10-01), `exam_marks_max_check` trigger (P11-01).
 
 ## 4. Allow-list (parsed by `backend/scripts/schema-drift.mjs`)
 
@@ -98,6 +99,8 @@ index:public.user_invitations_school_email_pending_key
 # partial indexes (P6-01)
 index:public.file_assets_school_linked_idx
 index:public.file_assets_orphan_idx
+# partial indexes (P7-01)
+index:public.academic_years_one_current_key
 
 # CHECK constraints (P1-03)
 check:public.users.users_email_lower_check
@@ -120,6 +123,12 @@ check:public.file_assets.file_assets_link_pair_check
 check:public.file_asset_variants.file_asset_variants_label_check
 check:public.file_asset_variants.file_asset_variants_bytes_positive_check
 check:public.file_asset_variants.file_asset_variants_dimensions_positive_check
+# CHECK constraints (P7-01)
+check:public.academic_years.academic_years_date_range_check
+check:public.sections.sections_capacity_positive_check
+
+# EXCLUDE constraints (P7-01)
+exclusion:public.academic_years.academic_years_no_overlap
 
 # updated_at triggers (P1-03)
 trigger:public.users.users_set_updated_at
@@ -144,6 +153,12 @@ trigger:public.report_exports.report_exports_set_updated_at
 # updated_at triggers (P6-01)
 trigger:public.file_assets.file_assets_set_updated_at
 trigger:public.file_asset_variants.file_asset_variants_set_updated_at
+# updated_at triggers (P7-01)
+trigger:public.academic_years.academic_years_set_updated_at
+trigger:public.classes.classes_set_updated_at
+trigger:public.sections.sections_set_updated_at
+trigger:public.subjects.subjects_set_updated_at
+trigger:public.class_subjects.class_subjects_set_updated_at
 
 # RLS flags: RLS enabled + forced (P1-07)
 rls:public.school_settings
@@ -156,6 +171,11 @@ rls:public.school_memberships
 rls:public.audit_logs
 rls:public.file_assets
 rls:public.file_asset_variants
+rls:public.academic_years
+rls:public.classes
+rls:public.sections
+rls:public.subjects
+rls:public.class_subjects
 
 # RLS policies — standard §2.2 set (P1-07)
 policy:public.school_settings.tenant_isolation
@@ -173,6 +193,16 @@ policy:public.file_assets.tenant_isolation
 policy:public.file_assets.platform_read
 policy:public.file_asset_variants.tenant_isolation
 policy:public.file_asset_variants.platform_read
+policy:public.academic_years.tenant_isolation
+policy:public.academic_years.platform_read
+policy:public.classes.tenant_isolation
+policy:public.classes.platform_read
+policy:public.sections.tenant_isolation
+policy:public.sections.platform_read
+policy:public.subjects.tenant_isolation
+policy:public.subjects.platform_read
+policy:public.class_subjects.tenant_isolation
+policy:public.class_subjects.platform_read
 # RLS policies — special §2.3 sets (P1-07)
 policy:public.schools.tenant_isolation
 policy:public.schools.tenant_insert

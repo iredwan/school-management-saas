@@ -6,3 +6,4 @@ export * from "./enums/index.js";
 export * from "./schools/index.js";
 export * from "./users/index.js";
 export * from "./files/index.js";
+export * from "./academics/index.js";
