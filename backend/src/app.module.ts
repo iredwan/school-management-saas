@@ -12,6 +12,7 @@ import { HealthController } from "./health/health.controller.js";
 import { HealthService } from "./health/health.service.js";
 import { AcademicsModule } from "./modules/academics/academics.module.js";
 import { AdmissionsModule } from "./modules/admissions/admissions.module.js";
+import { AttendanceModule } from "./modules/attendance/attendance.module.js";
 import { PromotionsModule } from "./modules/promotions/promotions.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { CsrfGuard } from "./modules/auth/guards/csrf.guard.js";
@@ -42,6 +43,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     SchoolsModule,
     AcademicsModule,
     AdmissionsModule,
+    AttendanceModule,
     PromotionsModule,
     StudentsModule,
     TeachersModule,
