@@ -147,3 +147,17 @@ export async function lockActiveAdmins(
      FOR UPDATE`;
   return rows.map((row) => row.id);
 }
+
+/**
+ * Transaction-scoped advisory lock helper (TRD §3.5 "jobs are idempotent and
+ * use pg_try_advisory_lock"). Returns false when another run holds the lock.
+ * Kept in this file because raw SQL is only allowed here (P1-08b).
+ */
+export async function tryAdvisoryLock(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  name: string,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<Array<{ locked: boolean }>>`
+    SELECT pg_try_advisory_xact_lock(hashtext(${name})) AS locked`;
+  return rows[0]?.locked === true;
+}
