@@ -9,7 +9,10 @@ import { P5Fixture, P5_PASSWORD } from "../../test-support/fixture.js";
 // the other and leave the school with zero active admins. The guard now runs
 // inside the same transaction under `SELECT … FOR UPDATE` on the school's
 // active admins (`lockActiveAdmins`), so the operations serialise and the
-// second one answers 409 CONFLICT.
+// second one answers 409 CONFLICT — unless the winner's suspension/removal of
+// the loser commits first, in which case the loser's request is already
+// refused by the session/tenant guards (403/401). Either way exactly one
+// active admin remains and the losing request changes nothing.
 
 const fx = new P5Fixture();
 
@@ -93,6 +96,31 @@ function sortedStatuses(results: readonly request.Response[]): number[] {
   return results.map((r) => r.status).sort((x, y) => x - y);
 }
 
+/**
+ * Invariant for a mutual suspend/remove race: exactly one request wins (200)
+ * and the other is denied without changing anything. The denial is either the
+ * last-admin conflict (409, when the loser's request reaches the locked
+ * service) or a guard rejection (403, when the winner's suspension/removal of
+ * the loser's membership commits first, or 401 if the loser's session is
+ * revoked first — both are legitimate: the loser is no longer an active
+ * admin). Which one occurs is a matter of timing, the outcome is the same.
+ */
+function expectOneWinnerAndOneDenied(
+  first: request.Response,
+  second: request.Response,
+): void {
+  const statuses = sortedStatuses([first, second]);
+  expect(statuses[0]).toBe(200);
+  expect([409, 403, 401]).toContain(statuses[1]);
+  const denied = first.status === 200 ? second : first;
+  const code = (denied.body as ErrorEnvelope).error.code;
+  if (denied.status === 409) {
+    expect(code).toBe("CONFLICT");
+  } else {
+    expect(["FORBIDDEN", "UNAUTHENTICATED"]).toContain(code);
+  }
+}
+
 describe("P5-05: last-admin guard under concurrency", () => {
   it("two admins demoting each other at once: one succeeds, one gets 409, one admin remains", async () => {
     const pair = await twoAdmins("race-demote");
@@ -118,7 +146,7 @@ describe("P5-05: last-admin guard under concurrency", () => {
     expect(await activeAdminCount(pair.schoolId)).toBe(1);
   });
 
-  it("two admins suspending each other at once: one succeeds, one gets 409, one admin remains", async () => {
+  it("two admins suspending each other at once: one succeeds, one is denied, one admin remains", async () => {
     const pair = await twoAdmins("race-suspend");
 
     const [first, second] = await Promise.all([
@@ -134,13 +162,11 @@ describe("P5-05: last-admin guard under concurrency", () => {
       ),
     ]);
 
-    expect(sortedStatuses([first, second])).toEqual([200, 409]);
-    const conflict = first.status === 409 ? first : second;
-    expect((conflict.body as ErrorEnvelope).error.code).toBe("CONFLICT");
+    expectOneWinnerAndOneDenied(first, second);
     expect(await activeAdminCount(pair.schoolId)).toBe(1);
   });
 
-  it("two admins removing each other at once: one succeeds, one gets 409, one admin remains", async () => {
+  it("two admins removing each other at once: one succeeds, one is denied, one admin remains", async () => {
     const pair = await twoAdmins("race-remove");
 
     const [first, second] = await Promise.all([
@@ -156,9 +182,7 @@ describe("P5-05: last-admin guard under concurrency", () => {
       ),
     ]);
 
-    expect(sortedStatuses([first, second])).toEqual([200, 409]);
-    const conflict = first.status === 409 ? first : second;
-    expect((conflict.body as ErrorEnvelope).error.code).toBe("CONFLICT");
+    expectOneWinnerAndOneDenied(first, second);
     expect(await activeAdminCount(pair.schoolId)).toBe(1);
     // Removal never hard-deletes the row.
     const removed = await fx.ownerRun(
