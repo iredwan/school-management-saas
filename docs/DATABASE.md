@@ -48,7 +48,8 @@ index, RLS policy, function, view) its migration **must** add the object's key t
 | `app.next_number(uuid, text, text)` EXECUTE revoked from PUBLIC, granted to `sms_app` | migration `20261219094846_schools_and_tenant_models` (P1-04) | invoker-rights so RLS applies |
 | `app.find_invitation(bytea)` EXECUTE revoked from PUBLIC, granted to `sms_app` | migration `20261224010000_find_invitation` (P5-04) | SECURITY DEFINER invitation lookup before tenant context; toggles `platform_mode` transaction-locally and restores it (same pattern as `purge_expired`) |
 | `app.purge_expired()` EXECUTE revoked from PUBLIC, granted to `sms_app` | migrations `20261223120000_purge_expired` + `20261223120100_purge_expired_platform_gate` (P2-13) | invoker-rights; deletes only expired rows (7-day grace on auth tables; expired idempotency keys via the `purge_expired` DELETE policy after toggling `platform_mode` transaction-locally for SELECT visibility) |
-| Deferred revokes | `payments` / `payment_allocations` / `student_invoices` → **P10-01**; `exam_results` / `exam_marks` / `result_corrections` → **P11-01** | tables do not exist yet (P1-05 Decisions log) |
+| `REVOKE DELETE, TRUNCATE ON student_invoices, payments, payment_allocations FROM sms_app` | migration `20261224121305_fees_payments` (P10-01) | deferred P1-05 revoke; financial rows are never hard-deleted |
+| Deferred revokes | `exam_results` / `exam_marks` / `result_corrections` → **P11-01** | tables do not exist yet (P1-05 Decisions log) |
 
 Grants are not enumerated in the machine allow-list (they are not catalog objects); the privilege boundary is
 asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
@@ -60,14 +61,15 @@ asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
 | Extensions `btree_gist`, `pg_trgm` | 2 | `20261123000000_init_extensions_and_functions` (P1-01) | exclusion constraints, fuzzy search indexes (future tables) |
 | `EXCLUDE` constraints | 1 | P7-01 (`academic_years_no_overlap`) | academic-year date ranges cannot overlap inside a school (US-010) |
 | Schema `app` + 9 functions | 10 | P1-01 (`current_school_id`, `current_user_id`, `platform_mode`, `set_updated_at`, `deny_mutation`), P1-04 (`next_number`), P1-07 (`apply_tenant_isolation`), P2-13 (`purge_expired`), P5-04 (`find_invitation`) | RLS context readers, timestamp trigger, audit immutability, per-school sequences, RLS helper, expired-row housekeeping |
-| `CHECK` constraints | 27 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs), P6-01 (file_assets, file_asset_variants), P7-01 (academic_years, sections), P8-01 (students, guardians, student_enrollments, teachers, admission_applications, promotion_runs) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape, date range, positive capacity/roll, teacher status domain, rejection note, promotion status domain |
-| Partial indexes | 13 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`), P6-01 (`file_assets_school_linked_idx`, `file_assets_orphan_idx`), P7-01 (`academic_years_one_current_key`), P8-01 (`student_guardians_one_primary_key`, `student_enrollments_active_year_key`, `student_enrollments_section_roll_key`, `teachers_school_user_key`, `admission_applications_student_key`, `promotion_runs_idempotency_key`) · P9-01 (`attendance_sessions_unique_slot_key` — `NULLS NOT DISTINCT`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions, one current academic year, one primary guardian, one active enrollment per year, unique roll per section, one teacher profile per user, one student per approved application, one run per idempotency key |
+| `CHECK` constraints | 39 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs), P6-01 (file_assets, file_asset_variants), P7-01 (academic_years, sections), P8-01 (students, guardians, student_enrollments, teachers, admission_applications, promotion_runs), P10-01 (fee_structures, student_invoices, payments, payment_allocations) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape, date range, positive capacity/roll, teacher status domain, rejection note, promotion status domain, discount ≤ due, waiver/void reasons, verifier rule |
+| Partial indexes | 17 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`), P6-01 (`file_assets_school_linked_idx`, `file_assets_orphan_idx`), P7-01 (`academic_years_one_current_key`), P8-01 (`student_guardians_one_primary_key`, `student_enrollments_active_year_key`, `student_enrollments_section_roll_key`, `teachers_school_user_key`, `admission_applications_student_key`, `promotion_runs_idempotency_key`) · P9-01 (`attendance_sessions_unique_slot_key` — `NULLS NOT DISTINCT`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions, one current academic year, one primary guardian, one active enrollment per year, unique roll per section, one teacher profile per user, one student per approved application, one run per idempotency key |
 | Trigram / expression indexes (P8-01) | 7 | P8-01 (`students_full_name_trgm_idx`, `students_student_code_trgm_idx`, `students_duplicate_idx`, `guardians_full_name_trgm_idx`, `teachers_full_name_trgm_idx`, `admission_applications_applicant_name_trgm_idx`, `teacher_assignments_unique_scope_key`) | pg_trgm search indexes (Business Spec §7.3 student/teacher search), duplicate-suspect index, `NULLS NOT DISTINCT` assignment scope |
-| Triggers | 35 | P1-03/P1-04/P1-06/P6-01/P7-01/P8-01/P9-01 (`*_set_updated_at`, 34 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
-| RLS flags + policies | 26 tables / 55 policies | P1-07, P2-13, P6-01, P7-01, P8-01, P9-01 | `tenant_isolation` + `platform_read` for the standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
+| Triggers | 40 | P1-03/P1-04/P1-06/P6-01/P7-01/P8-01/P9-01/P10-01 (`*_set_updated_at`, 39 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
+| Views | 2 | P10-01 (`invoice_balances`, `payment_unallocated`) | server-computed payable/paid/outstanding and unallocated credit (05_Schema §4) |
+| RLS flags + policies | 31 tables / 65 policies | P1-07, P2-13, P6-01, P7-01, P8-01, P9-01, P10-01 | `tenant_isolation` + `platform_read` for the standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
 
 Deferred custom objects (add them here when their migration lands): trigram GIN indexes (P11),
-`invoice_balances` view + `payment_unallocated` (P10-01), `exam_marks_max_check` trigger (P11-01).
+`exam_marks_max_check` trigger (P11-01).
 
 ## 4. Allow-list (parsed by `backend/scripts/schema-drift.mjs`)
 
@@ -136,6 +138,19 @@ check:public.student_enrollments.student_enrollments_date_range_check
 check:public.teachers.teachers_status_check
 check:public.admission_applications.admission_applications_rejection_note_check
 check:public.promotion_runs.promotion_runs_status_check
+# CHECK constraints (P10-01)
+check:public.fee_structures.fee_structures_amount_check
+check:public.fee_structures.fee_structures_due_day_check
+check:public.student_invoices.student_invoices_amount_due_check
+check:public.student_invoices.student_invoices_discount_check
+check:public.student_invoices.student_invoices_waiver_reason_check
+check:public.student_invoices.student_invoices_void_reason_check
+check:public.payments.payments_amount_check
+check:public.payments.payments_verifier_check
+check:public.payments.payments_verified_fields_check
+check:public.payments.payments_rejected_reason_check
+check:public.payments.payments_void_reason_check
+check:public.payment_allocations.payment_allocations_amount_check
 
 # EXCLUDE constraints (P7-01)
 exclusion:public.academic_years.academic_years_no_overlap
@@ -156,6 +171,12 @@ index:public.admission_applications_applicant_name_trgm_idx
 index:public.promotion_runs_idempotency_key
 # attendance (P9-01)
 index:public.attendance_sessions_unique_slot_key
+# fees & payments (P10-01)
+index:public.fee_structures_unique_scope_key
+index:public.student_invoices_generated_unique_key
+index:public.payment_allocations_active_unique_key
+index:public.payment_allocations_invoice_active_idx
+index:public.payments_reference_idx
 
 # updated_at triggers (P1-03)
 trigger:public.users.users_set_updated_at
@@ -199,6 +220,12 @@ trigger:public.promotion_run_items.promotion_run_items_set_updated_at
 # updated_at triggers (P9-01)
 trigger:public.attendance_sessions.attendance_sessions_set_updated_at
 trigger:public.attendance_records.attendance_records_set_updated_at
+# updated_at triggers (P10-01)
+trigger:public.fee_types.fee_types_set_updated_at
+trigger:public.fee_structures.fee_structures_set_updated_at
+trigger:public.student_invoices.student_invoices_set_updated_at
+trigger:public.payments.payments_set_updated_at
+trigger:public.payment_allocations.payment_allocations_set_updated_at
 
 # RLS flags: RLS enabled + forced (P1-07)
 rls:public.school_settings
@@ -227,6 +254,11 @@ rls:public.promotion_runs
 rls:public.promotion_run_items
 rls:public.attendance_sessions
 rls:public.attendance_records
+rls:public.fee_types
+rls:public.fee_structures
+rls:public.student_invoices
+rls:public.payments
+rls:public.payment_allocations
 
 # RLS policies — standard §2.2 set (P1-07)
 policy:public.school_settings.tenant_isolation
@@ -276,6 +308,16 @@ policy:public.attendance_sessions.tenant_isolation
 policy:public.attendance_sessions.platform_read
 policy:public.attendance_records.tenant_isolation
 policy:public.attendance_records.platform_read
+policy:public.fee_types.tenant_isolation
+policy:public.fee_types.platform_read
+policy:public.fee_structures.tenant_isolation
+policy:public.fee_structures.platform_read
+policy:public.student_invoices.tenant_isolation
+policy:public.student_invoices.platform_read
+policy:public.payments.tenant_isolation
+policy:public.payments.platform_read
+policy:public.payment_allocations.tenant_isolation
+policy:public.payment_allocations.platform_read
 # RLS policies — special §2.3 sets (P1-07)
 policy:public.schools.tenant_isolation
 policy:public.schools.tenant_insert
@@ -285,4 +327,7 @@ policy:public.school_memberships.platform_read
 policy:public.school_memberships.platform_write
 policy:public.audit_logs.audit_logs_select
 policy:public.audit_logs.audit_logs_insert
+# views (P10-01)
+view:public.invoice_balances
+view:public.payment_unallocated
 <!-- schema-drift:allowlist:end -->

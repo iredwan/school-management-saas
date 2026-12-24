@@ -99,6 +99,37 @@ export const attendanceStatusValues = [
 export type AttendanceStatus = (typeof attendanceStatusValues)[number];
 export const attendanceStatusSchema = z.enum(attendanceStatusValues);
 
+export const feeFrequencyValues = [
+  "one_time",
+  "monthly",
+  "term",
+  "annual",
+] as const;
+export type FeeFrequency = (typeof feeFrequencyValues)[number];
+export const feeFrequencySchema = z.enum(feeFrequencyValues);
+
+export const invoiceStatusValues = [
+  "open",
+  "partially_paid",
+  "paid",
+  "void",
+] as const;
+export type InvoiceStatus = (typeof invoiceStatusValues)[number];
+export const invoiceStatusSchema = z.enum(invoiceStatusValues);
+
+export const paymentMethodValues = ["cash", "bank", "mobile"] as const;
+export type PaymentMethod = (typeof paymentMethodValues)[number];
+export const paymentMethodSchema = z.enum(paymentMethodValues);
+
+export const paymentStatusValues = [
+  "recorded",
+  "verified",
+  "rejected",
+  "voided",
+] as const;
+export type PaymentStatus = (typeof paymentStatusValues)[number];
+export const paymentStatusSchema = z.enum(paymentStatusValues);
+
 export const exportStatusValues = [
   "processing",
   "ready",
@@ -143,6 +174,10 @@ export const dbEnumValues = {
   promotion_outcome: promotionOutcomeValues,
   attendance_session_status: attendanceSessionStatusValues,
   attendance_status: attendanceStatusValues,
+  fee_frequency: feeFrequencyValues,
+  invoice_status: invoiceStatusValues,
+  payment_method: paymentMethodValues,
+  payment_status: paymentStatusValues,
   export_status: exportStatusValues,
   file_status: fileStatusValues,
   file_kind: fileKindValues,

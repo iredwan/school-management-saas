@@ -115,11 +115,15 @@ const TENANT_TABLES = [
   { table: "audit_logs", col: "school_id" },
   { table: "class_subjects", col: "school_id" },
   { table: "classes", col: "school_id" },
+  { table: "fee_structures", col: "school_id" },
+  { table: "fee_types", col: "school_id" },
   { table: "file_asset_variants", col: "school_id" },
   { table: "file_assets", col: "school_id" },
   { table: "guardians", col: "school_id" },
   { table: "idempotency_keys", col: "school_id" },
   { table: "number_sequences", col: "school_id" },
+  { table: "payment_allocations", col: "school_id" },
+  { table: "payments", col: "school_id" },
   { table: "promotion_run_items", col: "school_id" },
   { table: "promotion_runs", col: "school_id" },
   { table: "report_exports", col: "school_id" },
@@ -129,6 +133,7 @@ const TENANT_TABLES = [
   { table: "sections", col: "school_id" },
   { table: "student_enrollments", col: "school_id" },
   { table: "student_guardians", col: "school_id" },
+  { table: "student_invoices", col: "school_id" },
   { table: "students", col: "school_id" },
   { table: "subjects", col: "school_id" },
   { table: "teacher_assignments", col: "school_id" },
@@ -453,6 +458,52 @@ beforeAll(async () => {
         seed.userId,
       ],
     );
+
+    // P10-01: one fee type, structure, invoice, payment and allocation per
+    // school (05_Schema §3.7).
+    const feeTypeRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO fee_types (school_id, name, code) VALUES ($1, 'Tuition', 'TUITION') RETURNING id`,
+      [seed.schoolId],
+    );
+    const feeStructureRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO fee_structures
+         (school_id, academic_year_id, class_id, fee_type_id, amount, frequency)
+       VALUES ($1, $2, $3, $4, 1000, 'monthly') RETURNING id`,
+      [seed.schoolId, yearRow[0].id, classRow[0].id, feeTypeRow[0].id],
+    );
+    const invoiceRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO student_invoices
+         (school_id, invoice_no, student_id, enrollment_id, academic_year_id,
+          fee_type_id, fee_structure_id, amount_due, due_date, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 1000, '2026-07-01', $8) RETURNING id`,
+      [
+        seed.schoolId,
+        `INV-${seed.suffix}`,
+        studentRow[0].id,
+        enrollmentRow[0].id,
+        yearRow[0].id,
+        feeTypeRow[0].id,
+        feeStructureRow[0].id,
+        seed.userId,
+      ],
+    );
+    const paymentRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO payments
+         (school_id, receipt_no, student_id, amount, method, paid_on, recorded_by)
+       VALUES ($1, $2, $3, 500, 'cash', '2026-07-02', $4) RETURNING id`,
+      [seed.schoolId, `RCP-${seed.suffix}`, studentRow[0].id, seed.userId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO payment_allocations
+         (school_id, payment_id, invoice_id, amount, created_by)
+       VALUES ($1, $2, $3, 500, $4)`,
+      [seed.schoolId, paymentRow[0].id, invoiceRow[0].id, seed.userId],
+    );
   }
 
   await ownerQ(
@@ -480,9 +531,13 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
   it("lists exactly the expected tables carrying school_id", async () => {
     const rows = await ownerQ<{ table_name: string }>(
       {},
-      `SELECT table_name FROM information_schema.columns
-       WHERE table_schema = 'public' AND column_name = 'school_id'
-       ORDER BY table_name`,
+      `SELECT c.table_name
+       FROM information_schema.columns c
+       JOIN information_schema.tables t
+         ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+       WHERE c.table_schema = 'public' AND c.column_name = 'school_id'
+         AND t.table_type = 'BASE TABLE'
+       ORDER BY c.table_name`,
     );
     const withSchoolId = rows.map((row) => row.table_name);
     const expectedWithSchoolId = TENANT_TABLES.filter(
@@ -562,6 +617,11 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "promotion_run_items",
       "attendance_sessions",
       "attendance_records",
+      "fee_types",
+      "fee_structures",
+      "student_invoices",
+      "payments",
+      "payment_allocations",
     ]) {
       expect(byTable.get(table), table).toEqual([
         "platform_read:SELECT",

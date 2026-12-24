@@ -78,6 +78,8 @@ const emptySummary: SeedSummary = {
   enrollmentsCreated: 0,
   teachersCreated: 0,
   teacherAssignmentsCreated: 0,
+  invoicesCreated: 0,
+  paymentsCreated: 0,
 };
 
 beforeAll(async () => {
@@ -111,6 +113,9 @@ describe("P1-10: seedDatabase (sms_app with forced RLS)", () => {
       enrollmentsCreated: 60,
       teachersCreated: 2,
       teacherAssignmentsCreated: 2,
+      // P10: one sample invoice and one sample payment per school.
+      invoicesCreated: 2,
+      paymentsCreated: 2,
     });
   });
 

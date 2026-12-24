@@ -40,6 +40,8 @@ export interface SeedSummary {
   readonly enrollmentsCreated: number;
   readonly teachersCreated: number;
   readonly teacherAssignmentsCreated: number;
+  readonly invoicesCreated: number;
+  readonly paymentsCreated: number;
 }
 
 /** 05_Schema §9: 30 deterministic students per tenant. */
@@ -77,6 +79,8 @@ export async function seedDatabase(
     enrollmentsCreated: 0,
     teachersCreated: 0,
     teacherAssignmentsCreated: 0,
+    invoicesCreated: 0,
+    paymentsCreated: 0,
   };
 
   // P7: the §9 academic structure per tenant — current academic year,
@@ -291,6 +295,110 @@ export async function seedDatabase(
     }
   };
 
+  // P10-01 seed (05_Schema §9): sample invoices and a payment per tenant.
+  const ensureFees = async (
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    structure: SeededStructure,
+    adminId: string,
+  ): Promise<void> => {
+    const year = await tx.academicYear.findUnique({
+      where: { id: structure.yearId },
+    });
+    const yearName = year?.name ?? "2026";
+    const feeType = await tx.feeType.findUnique({
+      where: { schoolId_code: { schoolId, code: "TUITION" } },
+    });
+    const createdFeeType =
+      feeType ??
+      (await tx.feeType.create({
+        data: { schoolId, name: "Tuition Fee", code: "TUITION" },
+      }));
+    const existingStructure = await tx.feeStructure.findFirst({
+      where: {
+        schoolId,
+        academicYearId: structure.yearId,
+        classId: null,
+        feeTypeId: createdFeeType.id,
+        frequency: "monthly",
+      },
+    });
+    const feeStructure =
+      existingStructure ??
+      (await tx.feeStructure.create({
+        data: {
+          schoolId,
+          academicYearId: structure.yearId,
+          classId: null,
+          feeTypeId: createdFeeType.id,
+          amount: "1500.00",
+          frequency: "monthly",
+          dueDay: 10,
+        },
+      }));
+
+    const firstStudent = await tx.student.findUnique({
+      where: {
+        schoolId_studentCode: {
+          schoolId,
+          studentCode: `${yearName}-0001`,
+        },
+      },
+    });
+    if (!firstStudent) return;
+    const enrollment = await tx.studentEnrollment.findFirst({
+      where: {
+        schoolId,
+        studentId: firstStudent.id,
+        academicYearId: structure.yearId,
+        status: "active",
+      },
+    });
+    if (!enrollment) return;
+
+    const invoiceNo = `INV-${yearName}-0001`;
+    const existingInvoice = await tx.studentInvoice.findUnique({
+      where: { schoolId_invoiceNo: { schoolId, invoiceNo } },
+    });
+    if (!existingInvoice) {
+      await tx.studentInvoice.create({
+        data: {
+          schoolId,
+          invoiceNo,
+          studentId: firstStudent.id,
+          enrollmentId: enrollment.id,
+          academicYearId: structure.yearId,
+          feeTypeId: createdFeeType.id,
+          feeStructureId: feeStructure.id,
+          description: "Monthly tuition",
+          amountDue: "1500.00",
+          dueDate: new Date("2026-07-10T00:00:00Z"),
+          createdById: adminId,
+        },
+      });
+      counts.invoicesCreated += 1;
+    }
+
+    const receiptNo = `RCP-${yearName}-0001`;
+    const existingPayment = await tx.payment.findUnique({
+      where: { schoolId_receiptNo: { schoolId, receiptNo } },
+    });
+    if (!existingPayment) {
+      await tx.payment.create({
+        data: {
+          schoolId,
+          receiptNo,
+          studentId: firstStudent.id,
+          amount: "500.00",
+          method: "cash",
+          paidOn: new Date("2026-07-05T00:00:00Z"),
+          recordedById: adminId,
+        },
+      });
+      counts.paymentsCreated += 1;
+    }
+  };
+
   const ensureUser = async (user: SeedUser): Promise<string> => {
     const existing = await service.user.findUnique({
       where: { email: user.email },
@@ -390,6 +498,7 @@ export async function seedDatabase(
             school.academic,
           );
           await ensurePeople(tx, created.id, structure, teacherUserId);
+          await ensureFees(tx, created.id, structure, creatorId);
         },
       );
       continue;
@@ -433,6 +542,7 @@ export async function seedDatabase(
           school.academic,
         );
         await ensurePeople(tx, existing.id, structure, teacherUserId);
+        await ensureFees(tx, existing.id, structure, creatorId);
       },
     );
   }
