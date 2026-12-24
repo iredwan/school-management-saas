@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  AuditLogFeed,
   AuditLogQuery,
   DashboardActivity,
   DashboardActivityItem,
@@ -9,6 +10,7 @@ import type {
 } from "@sms/contracts";
 import { hasPermission } from "@sms/contracts/permissions";
 import { validation } from "../../common/http/tenant-helpers.js";
+import { AuditService } from "../../common/audit/audit.service.js";
 import { decodeCursor, encodeCursor } from "../../common/pagination/cursor.js";
 import { APP_CONFIG, type AppConfig } from "../../config/env.schema.js";
 import type { TenantCtx } from "../../database/tenant-context.js";
@@ -57,6 +59,7 @@ export class DashboardService {
     @Inject(DashboardRepository)
     private readonly repo: DashboardRepository,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   async summary(
@@ -169,7 +172,7 @@ export class DashboardService {
     ctx: TenantCtx,
     caller: DashboardCaller,
     query: AuditLogQuery,
-  ): Promise<DashboardActivity> {
+  ): Promise<AuditLogFeed> {
     const from = query.from === undefined ? undefined : new Date(query.from);
     const to = query.to === undefined ? undefined : new Date(query.to);
     if (
@@ -211,7 +214,23 @@ export class DashboardService {
       ...(from !== undefined ? { from } : {}),
       ...(to !== undefined ? { to } : {}),
     });
-    return this.toFeed(ctx, rows, query.limit);
+    const feed = await this.toFeed(ctx, rows, query.limit);
+    // Sensitive audit-log access is itself audited (P12-04, TRD §3.5).
+    await this.audit.record({
+      action: "audit_logs.viewed",
+      targetType: "audit_log",
+      summary: {
+        limit: query.limit,
+        cursor: query.cursor !== undefined,
+        actorUserId: query.actorUserId !== undefined,
+        action: query.action !== undefined,
+        targetType: query.targetType !== undefined,
+        from: from !== undefined,
+        to: to !== undefined,
+        resultCount: feed.items.length,
+      },
+    });
+    return feed;
   }
 
   private async toFeed(
