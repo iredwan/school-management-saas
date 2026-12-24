@@ -228,6 +228,8 @@ jobs:
           CURSOR_HMAC_SECRET: ci-build-cursor-hmac-value-000000000000
           STORAGE_LOCAL_DIR: /tmp/sms-storage-private
         run: |
+          # P6-02: the storage driver validates STORAGE_LOCAL_DIR at boot.
+          mkdir -p /tmp/sms-storage-private
           node backend/dist/openapi/export-openapi.js
           git diff --exit-code -- docs/openapi.json
       # Docker image builds are added with the Dockerfiles in P15-06.
@@ -258,6 +260,8 @@ jobs:
           CURSOR_HMAC_SECRET: ci-boot-cursor-hmac-value-00000000000
           STORAGE_LOCAL_DIR: /tmp/sms-storage-private
         run: |
+          # P6-02: the storage driver validates STORAGE_LOCAL_DIR at boot.
+          mkdir -p /tmp/sms-storage-private
           node backend/dist/main.js > /tmp/compiled-boot.log 2>&1 &
           BACKEND_PID=$!
           trap 'kill $BACKEND_PID 2>/dev/null || true' EXIT
