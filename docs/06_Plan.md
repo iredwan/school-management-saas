@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P6-01` · **Last completed:** `P5-07` · **Updated:** 2026-12-24
+**Next task:** `P7-01` · **Last completed:** `P6-07` · **Updated:** 2026-12-24
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -229,6 +229,15 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 
 ---
 
+| 2026-12-24 | P6-01 | 4479c62 | `file_assets` + `file_asset_variants` models, enums `file_status`/`file_kind` (contracts + Prisma, dbEnumValues 14), migration `20261224051222_file_assets` (CHECKs, partial indexes, triggers, RLS via `app.apply_tenant_isolation`, deferred `report_exports` composite FK), DATABASE.md allow-list, `rls.spec` + new `file-models.spec.ts` (7) — schema-drift 87 objects OK; contracts build/typecheck/lint 0 |
+| 2026-12-24 | P6-02 | 4821aaf | `storage/` StorageDriver interface + `LocalStorageDriver` (boot validation of `STORAGE_LOCAL_DIR`, flat random keys, atomic `.tmp`+rename, free-disk threshold), 25 unit tests (path traversal matrix, boot validation); `test-config`/fixture + CI mkdir for the storage dir |
+| 2026-12-24 | P6-04 | db894ce | sharp image pipeline (auto-orient, EXIF/GPS stripped, resize ≤2048, WebP/JPEG fallback, 96/256/512 variants, pixel limit) + 6 unit tests; sharp 0.35.5 installed exact (lock regenerated in the Linux node:24 container; audit 0) |
+| 2026-12-24 | P6-03 | 8b1a37c | `POST /files` (multer temp + size limit, `file-type` magic bytes, allowlist, pixel limit, quota, status machine, rollback on failure) + FilesModule/AppModule; 13 integration tests incl. 413/415/422 cases |
+| 2026-12-24 | P6-05 | 8b1a37c | streamed `GET /files/:id/content` (`attachment` + `nosniff` + `no-store` + CSP sandbox, variants), metadata GET, soft DELETE (+30d purge), `file.uploaded/downloaded/deleted` audits, cross-tenant/malformed 404 — shipped in the P6-03 commit |
+| 2026-12-24 | P6-06 | be39b30 | hourly file cleanup cron (advisory-locked transaction; expired soft-deletes, stale pending/processing, disk orphans after commit) + `tryAdvisoryLock` in tenant-raw; 4 integration tests |
+| 2026-12-24 | P6-07 | d7b1219 | FE FileDropzone (all AppFlow §6 states, XHR progress/cancel/retry, browser-image-compression), `lib/api/upload.ts`, Storage tab on `/app/settings`, bn/en catalogs; 13 component tests; Playwright users spec extended with upload → ready → remove (+ 8bae6fe name/CDN fix) |
+| 2026-12-24 | P6 (verify) | — | Full integration suite 30 files / 255 tests green on a fresh throwaway `p6_verify` (fresh `migrate deploy`); schema drift OK (87 objects); `npm run lint` 0 errors; root `typecheck`/`build` 0; backend 177 + frontend 100 unit tests green; OpenAPI re-exported; e2e users spec green against the live stack |
+
 ## P0 — Repository, toolchain, verification spikes
 - [x] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`. — ✅ 2026-11-11 e82a350
 - [x] **P0-02** Add `.nvmrc` = Node 24 and `engines`. *Verify:* `node -v` major 24; CI will enforce. — ✅ 2026-11-11 06a8c62
@@ -312,13 +321,13 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 - [x] **P5-07** FE: `/app/settings`, `/app/users` (list, invite dialog, role change with re-auth, suspend), `/accept-invite`. *Verify:* Playwright incl. blocked self-escalation. — ✅ 2026-12-24 b854a7b
 
 ## P6 — Files (backend + FE component)
-- [ ] **P6-01** Contracts + models `file_assets`, `file_asset_variants` + RLS. *Verify:* RLS suite. *Note (2026-12-19):* also adds the deferred composite FK `report_exports(school_id, file_id) → file_assets(school_id, id)` (from P1-06).
-- [ ] **P6-02** `StorageDriver` interface + local (private dir) driver **only** (ADR-013; no S3 in MVP). *Verify:* contract tests against the local driver (path traversal, boot validation).
-- [ ] **P6-03** Upload endpoint: streaming limit, temp file, magic-byte detection, allowlist, size/pixel limits, status machine, rate limit, quota. *Verify:* renamed `.exe`/SVG/HTML/oversized/corrupt/zip-bomb-ish files rejected with 413/415/422.
-- [ ] **P6-04** Image pipeline (`sharp`): orient, strip EXIF/GPS, resize, WebP/JPEG, variants. *Verify:* output has no EXIF/GPS; dimensions bounded.
-- [ ] **P6-05** Authorised download/preview **streamed via the API** (no direct or signed URLs — ADR-013) + `nosniff`/`attachment` headers; delete; audit events. *Verify:* cross-tenant ID ⇒ 404; guessed key impossible; path traversal blocked.
-- [ ] **P6-06** Orphan/expired cleanup cron + metadata/storage consistency on failures. *Verify:* forced failure leaves no orphan.
-- [ ] **P6-07** FE `FileDropzone` (state machine §6 of AppFlow) with `browser-image-compression` + progress/cancel/retry. *Verify:* component tests for every state; Playwright upload (dev runs against `STORAGE_DRIVER=local`, ADR-013).
+- [x] **P6-01** — ✅ 2026-12-24 4479c62 Contracts + models `file_assets`, `file_asset_variants` + RLS. *Verify:* RLS suite. *Note (2026-12-19):* also adds the deferred composite FK `report_exports(school_id, file_id) → file_assets(school_id, id)` (from P1-06).
+- [x] **P6-02** — ✅ 2026-12-24 4821aaf `StorageDriver` interface + local (private dir) driver **only** (ADR-013; no S3 in MVP). *Verify:* contract tests against the local driver (path traversal, boot validation).
+- [x] **P6-03** — ✅ 2026-12-24 8b1a37c (committed with P6-05; see Decisions log) Upload endpoint: streaming limit, temp file, magic-byte detection, allowlist, size/pixel limits, status machine, rate limit, quota. *Verify:* renamed `.exe`/SVG/HTML/oversized/corrupt/zip-bomb-ish files rejected with 413/415/422.
+- [x] **P6-04** — ✅ 2026-12-24 db894ce (landed before P6-03: upload depends on the pipeline) Image pipeline (`sharp`): orient, strip EXIF/GPS, resize, WebP/JPEG, variants. *Verify:* output has no EXIF/GPS; dimensions bounded.
+- [x] **P6-05** — ✅ 2026-12-24 8b1a37c Authorised download/preview **streamed via the API** (no direct or signed URLs — ADR-013) + `nosniff`/`attachment` headers; delete; audit events. *Verify:* cross-tenant ID ⇒ 404; guessed key impossible; path traversal blocked.
+- [x] **P6-06** — ✅ 2026-12-24 be39b30 Orphan/expired cleanup cron + metadata/storage consistency on failures. *Verify:* forced failure leaves no orphan.
+- [x] **P6-07** — ✅ 2026-12-24 d7b1219 + 8bae6fe FE `FileDropzone` (state machine §6 of AppFlow) with `browser-image-compression` + progress/cancel/retry. *Verify:* component tests for every state; Playwright upload (dev runs against `STORAGE_DRIVER=local`, ADR-013).
 
 ## P7 — Academic structure
 - [ ] **P7-01** Models + RLS: `academic_years`, `classes`, `sections`, `subjects`, `class_subjects`. *Verify:* overlap/current-year constraints tested.

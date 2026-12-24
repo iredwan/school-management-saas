@@ -65,6 +65,8 @@
 > Installed on `main` at **P2-01** (2026-12-23): `@nestjs/config` 12.0.1, `@nestjs/schedule` 12.0.2, `@nestjs/swagger` 12.0.5, `@nestjs/throttler` 6.7.1, `nestjs-cls` 7.0.2, `nestjs-pino` 5.3.1, `pino` 10.4.0, `pino-http` 11.0.0, `helmet` 8.3.0, `cookie-parser` 1.4.7, `zod` 4.6.7 (backend), plus dev `supertest` 7.3.1, `@types/supertest` 7.2.1, `@types/cookie-parser` 1.4.10. Trivial root `overrides` for transitive advisories: see Decisions log WF-24/WF-25.
 
 > Note (2026-11-20): `@nestjs/platform-express@12.5.1` pins `multer` **exactly 2.5.0** — identical to the WF-06 selection; the future direct `multer@2.5.0 -E` install (P6-03) dedupes to one copy.
+
+> Installed on `main` at **P6-04/P6-03/P6-07** (2026-12-24): `sharp` 0.35.5, `file-type` 22.2.0, `multer` 2.5.0 (backend; `multer` dedupes with platform-express's copy, `@types/multer` 2.3.0 as devDep) and `browser-image-compression` 2.0.2 (frontend) — all rows from this lock, exact. Lock regenerated in the Linux `node:24-bookworm` container per WF-21; `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities.
 | `@types/multer` | latest | **2.3.0** | 2026-09-28 |
 | `helmet` | latest | **8.3.0** | 2026-07-12 |
 | `cookie-parser` | latest | **1.4.7** | 2024-10-08 |

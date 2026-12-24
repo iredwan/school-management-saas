@@ -39,6 +39,10 @@ cd school-management-saas
 
 cp .env.example .env             # then edit placeholders; NEVER commit the real .env
 
+# P6-02: private file storage directory (must exist and be writable; the
+# backend refuses to boot otherwise). Use the absolute path set in STORAGE_LOCAL_DIR.
+mkdir -p storage-private
+
 docker compose up -d
 
 npm ci
