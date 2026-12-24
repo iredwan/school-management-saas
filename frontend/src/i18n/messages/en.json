@@ -196,6 +196,158 @@
       "title": "Server error (500)",
       "description": "Something went wrong on our side. Try again shortly.",
       "home": "Go to dashboard"
+    },
+    "settings": {
+      "title": "School settings",
+      "description": "Update your school profile, locale and policies.",
+      "loading": "Loading school settings…",
+      "error": "Couldn't load the school settings.",
+      "reload": "Reload",
+      "conflict": "This was changed by someone else — reload the page and try again.",
+      "tabs": {
+        "profile": "School profile",
+        "locale": "Locale",
+        "policies": "Policies"
+      },
+      "profile": {
+        "name": "School name",
+        "nameHint": "Shown to staff across the app.",
+        "nameError": "Enter the school name (at least 2 characters).",
+        "saved": "School profile saved."
+      },
+      "locale": {
+        "timezone": "Timezone",
+        "timezoneHint": "Used for attendance dates and reports.",
+        "invalidTimezone": "Enter a valid IANA timezone, e.g. Asia/Dhaka.",
+        "currency": "Currency",
+        "invalidCurrency": "Use a 3-letter currency code, e.g. BDT.",
+        "language": "Default language",
+        "saved": "Locale settings saved."
+      },
+      "policies": {
+        "attendanceWindow": "Attendance edit window (hours)",
+        "attendanceWindowHint": "Teachers can edit attendance for this many hours after it is taken.",
+        "selfVerify": "Allow payment self-verify override",
+        "selfVerifyHint": "When enabled, the person who recorded a payment may also verify it (audited).",
+        "studentCodeFormat": "Student ID format",
+        "cancelledPercent": "Count cancelled sessions in percentage",
+        "rangeError": "Enter a number between 0 and 720.",
+        "saved": "Policy settings saved."
+      }
+    },
+    "users": {
+      "title": "Users & invitations",
+      "description": "Manage who can access this school and what they can do.",
+      "invite": "Invite user",
+      "search": "Search by name or email",
+      "searchAction": "Search",
+      "filters": {
+        "role": "Role",
+        "status": "Status",
+        "all": "All"
+      },
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "status": "Status",
+        "verified": "Email verified",
+        "lastLogin": "Last login",
+        "actions": "Actions"
+      },
+      "verified": {
+        "yes": "Verified",
+        "no": "Not verified"
+      },
+      "statuses": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "removed": "Removed"
+      },
+      "never": "Never",
+      "loading": "Loading users…",
+      "error": "Couldn't load users.",
+      "empty": {
+        "title": "No users found",
+        "description": "Try a different search, or invite a colleague.",
+        "clear": "Clear filters"
+      },
+      "actions": {
+        "changeRole": "Change role",
+        "suspend": "Suspend",
+        "reactivate": "Reactivate",
+        "remove": "Remove",
+        "resend": "Resend",
+        "revoke": "Revoke",
+        "menu": "Actions for {name}"
+      },
+      "selfLocked": "You can't change your own access.",
+      "lastAdminLocked": "The last School Admin can't be changed.",
+      "pagination": {
+        "showing": "Showing {from}–{to} of {total}",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {page} of {pages}",
+        "pageSize": "Rows per page"
+      },
+      "inviteDialog": {
+        "title": "Invite user",
+        "description": "They'll receive an email link valid for 72 hours.",
+        "email": "Email",
+        "role": "Role",
+        "submit": "Send invitation",
+        "success": "Invitation sent.",
+        "conflict": "This email is already a member or has a pending invitation.",
+        "invalidEmail": "Enter a valid email address."
+      },
+      "roleDialog": {
+        "title": "Change role",
+        "description": "Enter your password to confirm the change.",
+        "role": "New role",
+        "passwordLabel": "Your password",
+        "submit": "Save role",
+        "success": "Role updated.",
+        "passwordWrong": "Current password is incorrect."
+      },
+      "suspendDialog": {
+        "title": "Suspend access",
+        "description": "{name} will be signed out and can't use this school until reactivated.",
+        "submit": "Suspend",
+        "success": "Access suspended."
+      },
+      "removeDialog": {
+        "title": "Remove member",
+        "description": "{name} will lose access to this school. Their history stays intact.",
+        "submit": "Remove",
+        "success": "Member removed."
+      },
+      "reactivateSuccess": "Access reactivated.",
+      "invitations": {
+        "title": "Pending invitations",
+        "empty": "No pending invitations.",
+        "expires": "Expires {date}",
+        "resent": "Invitation resent.",
+        "revoked": "Invitation revoked.",
+        "invitedBy": "Invited by {name}"
+      }
+    },
+    "acceptInvite": {
+      "title": "Accept invitation",
+      "description": "You've been invited to join {school} as {role}.",
+      "loading": "Checking your invitation…",
+      "invalid": {
+        "title": "This invitation link isn't valid",
+        "description": "It may have expired, been used or revoked. Ask your admin to resend it.",
+        "signIn": "Back to sign in"
+      },
+      "emailNote": "This invitation is for {email}.",
+      "signInPrompt": "Sign in with that email to accept, or create an account with it.",
+      "signIn": "Sign in to accept",
+      "register": "Create an account",
+      "accept": "Accept invitation",
+      "accepted": "Invitation accepted.",
+      "mismatch": "This invitation is for another email. Sign in with that email.",
+      "alreadyMember": "You are already a member of this school."
     }
   },
   "roles": {
