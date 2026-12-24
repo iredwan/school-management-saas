@@ -381,6 +381,8 @@ export const CorrectResultSchema = z
       .trim()
       .min(5, "Enter a reason (at least 5 characters).")
       .max(300, "Use at most 300 characters."),
+    /** Current mark version for optimistic concurrency (optional). */
+    version: z.number().int().min(1).optional(),
   })
   .superRefine((input, ctx) => {
     if (input.status === "present") {

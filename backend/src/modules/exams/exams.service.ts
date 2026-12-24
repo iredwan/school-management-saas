@@ -1,5 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  CorrectResultInput,
+  CorrectResultResponse,
   CreateExamInput,
   CreateGradingScaleInput,
   Exam,
@@ -13,6 +15,8 @@ import type {
   GradingScaleList,
   MarkRow,
   MarksGrid,
+  ResultCorrection,
+  ResultRow as ResultRowView,
   Role,
   SaveMarksInput,
   SaveMarksResult,
@@ -36,10 +40,13 @@ import {
 import { buildPageResult } from "../../common/pagination/pagination.js";
 import type { TenantCtx } from "../../database/tenant-context.js";
 import { compareDecimal, normalizeDecimal } from "./decimals.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import {
   ExamsRepository,
+  type CorrectionRow,
   type ExamRow,
   type MarkRow as MarkRowRecord,
+  type ResultRow as ResultRowRecord,
   type ResultUpsertRow,
   type ScaleRow,
 } from "./exams.repository.js";
@@ -144,6 +151,80 @@ function toMarkRow(row: MarkRowRecord): MarkRow {
     enteredByName: row.enteredBy.name,
     version: row.version,
   };
+}
+
+function toResultRow(row: ResultRowRecord): ResultRowView {
+  return {
+    id: row.id,
+    examId: row.examId,
+    examName: row.exam.name,
+    examStatus: row.exam.status,
+    academicYearId: row.exam.academicYearId,
+    academicYearName: row.exam.academicYear.name,
+    classId: row.exam.classId,
+    className: row.exam.class.name,
+    sectionId: row.enrollment.sectionId,
+    sectionName: row.enrollment.section?.name ?? null,
+    studentId: row.studentId,
+    studentCode: row.student.studentCode,
+    studentName: row.student.fullName,
+    enrollmentId: row.enrollmentId,
+    totalMarks: normalizeDecimal(row.totalMarks.toString()),
+    percentage: normalizeDecimal(row.percentage.toString()),
+    gradeLabel: row.gradeLabel,
+    gradePoint: normalizeDecimal(row.gradePoint.toString()),
+    isPass: row.isPass,
+    rank: row.rank,
+    publishedAt:
+      row.publishedAt === null ? null : row.publishedAt.toISOString(),
+    calculatedAt: row.calculatedAt.toISOString(),
+  };
+}
+
+function toCorrection(row: CorrectionRow): ResultCorrection {
+  return {
+    id: row.id,
+    examId: row.examId,
+    studentId: row.studentId,
+    examSubjectId: row.examSubjectId,
+    subjectName: row.examSubject.subject.name,
+    oldStatus: row.oldStatus,
+    newStatus: row.newStatus,
+    oldMarks:
+      row.oldMarks === null ? null : normalizeDecimal(row.oldMarks.toString()),
+    newMarks:
+      row.newMarks === null ? null : normalizeDecimal(row.newMarks.toString()),
+    reason: row.reason,
+    correctedByName: row.correctedBy.name,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** Reads the frozen band snapshot of a stored result (P11-04/P11-05). */
+function parseScaleSnapshot(snapshot: Prisma.JsonValue): CalcBand[] {
+  if (!Array.isArray(snapshot)) return [];
+  const bands: CalcBand[] = [];
+  for (const item of snapshot) {
+    if (typeof item !== "object" || item === null) continue;
+    const band = item as Record<string, unknown>;
+    if (
+      typeof band.minPercent !== "string" ||
+      typeof band.maxPercent !== "string" ||
+      typeof band.gradeLabel !== "string" ||
+      typeof band.gradePoint !== "string" ||
+      typeof band.isPass !== "boolean"
+    ) {
+      continue;
+    }
+    bands.push({
+      minPercent: band.minPercent,
+      maxPercent: band.maxPercent,
+      gradeLabel: band.gradeLabel,
+      gradePoint: band.gradePoint,
+      isPass: band.isPass,
+    });
+  }
+  return bands;
 }
 
 /** True when two bands of one scale overlap (inclusive ranges). */
@@ -817,6 +898,173 @@ export class ExamsService {
       resultCount: rows.length,
       missingMarks,
       studentsWithoutMarks,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Published-result corrections (P11-05)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Corrects one mark of a PUBLISHED result (US-052, Business Spec §7.3):
+   * reason is mandatory, the old → new values are appended to
+   * `result_corrections`, the mark write runs through the
+   * `app.allow_published_correction` escape hatch and the student's result
+   * (plus every rank of the exam) is recalculated with the bands frozen in
+   * the result's `scale_snapshot`. Audited as `result.corrected`.
+   */
+  async correctResult(
+    ctx: TenantCtx,
+    schoolId: string,
+    caller: ExamsCaller,
+    examId: string,
+    studentId: string,
+    input: CorrectResultInput,
+  ): Promise<CorrectResultResponse> {
+    const exam = await this.repo.findExam(ctx, examId);
+    if (exam === null) throw new AppError("NOT_FOUND");
+    if (exam.status !== "published") {
+      throw conflict("Only published results can be corrected.");
+    }
+    const result = await this.repo.findResult(ctx, examId, studentId);
+    if (result === null) throw new AppError("NOT_FOUND");
+    const subject = exam.subjects.find(
+      (item) => item.id === input.examSubjectId,
+    );
+    if (subject === undefined) {
+      throw validation({
+        examSubjectId: "Choose a subject of this exam.",
+      });
+    }
+    const newMarks =
+      input.status === "present" ? (input.marksObtained ?? null) : null;
+    if (input.status === "present") {
+      if (newMarks === null) {
+        throw validation({ marksObtained: "Enter the marks." });
+      }
+      if (compareDecimal(newMarks, subject.maxMarks.toString()) > 0) {
+        throw validation({
+          marksObtained: `Marks cannot exceed the maximum (${normalizeDecimal(subject.maxMarks.toString())}).`,
+        });
+      }
+    }
+    const marksBefore = await this.repo.listMarksForExam(ctx, examId);
+    const target = marksBefore.find(
+      (mark) =>
+        mark.examSubjectId === input.examSubjectId &&
+        mark.studentId === studentId,
+    );
+    if (target === undefined) {
+      throw validation({
+        examSubjectId: "There is no mark for this subject to correct.",
+      });
+    }
+
+    const outcome = await this.repo
+      .applyCorrection(ctx, {
+        schoolId,
+        examId,
+        studentId,
+        examSubjectId: input.examSubjectId,
+        newStatus: input.status,
+        newMarks,
+        reason: input.reason,
+        correctedById: caller.userId,
+        version: input.version,
+      })
+      .catch((error: unknown) => {
+        if (isCheckViolation(error)) {
+          throw validation({
+            marksObtained: "The marks exceed the subject maximum.",
+          });
+        }
+        throw error;
+      });
+    if (outcome === null) throw new AppError("NOT_FOUND");
+    if (outcome === "conflict") {
+      throw conflict("This mark was changed by someone else — reload it.");
+    }
+
+    // Recalculate the student's result from the current marks with the
+    // bands frozen in the published result's snapshot.
+    const bands = parseScaleSnapshot(result.scaleSnapshot);
+    const subjects = exam.subjects.map((item) => ({
+      id: item.id,
+      maxMarks: normalizeDecimal(item.maxMarks.toString()),
+      passMarks: normalizeDecimal(item.passMarks.toString()),
+    }));
+    const updatedMarks = marksBefore
+      .filter((mark) => mark.studentId === studentId)
+      .map((mark) =>
+        mark.examSubjectId === input.examSubjectId
+          ? { ...mark, status: input.status, marksObtained: newMarks }
+          : mark,
+      );
+    const recalculated = calculateResult({
+      subjects,
+      marks: updatedMarks.map((mark) => ({
+        examSubjectId: mark.examSubjectId,
+        status: mark.status,
+        marksObtained:
+          mark.marksObtained === null
+            ? null
+            : normalizeDecimal(mark.marksObtained.toString()),
+      })),
+      bands,
+    });
+    const recalculatedAt = new Date();
+    await this.repo.updateResult(ctx, result.id, {
+      totalMarks: recalculated.totalMarks,
+      percentage: recalculated.percentage,
+      gradeLabel: recalculated.gradeLabel,
+      gradePoint: recalculated.gradePoint,
+      isPass: recalculated.isPass,
+      rank: result.rank,
+      calculatedAt: recalculatedAt,
+    });
+
+    // Re-rank every result of the exam (standard competition ranking).
+    const all = await this.repo.listExamResults(ctx, examId);
+    const ranks = assignRanks(
+      all.map((row) => normalizeDecimal(row.percentage.toString())),
+    );
+    for (let index = 0; index < all.length; index += 1) {
+      const row = all[index];
+      if (row === undefined) continue;
+      const rank = ranks[index] ?? null;
+      if (row.rank === rank) continue;
+      await this.repo.updateResult(ctx, row.id, {
+        totalMarks: normalizeDecimal(row.totalMarks.toString()),
+        percentage: normalizeDecimal(row.percentage.toString()),
+        gradeLabel: row.gradeLabel,
+        gradePoint: normalizeDecimal(row.gradePoint.toString()),
+        isPass: row.isPass,
+        rank,
+        calculatedAt: row.calculatedAt,
+      });
+    }
+
+    await this.audit.record({
+      action: "result.corrected",
+      targetType: "exam_result",
+      targetId: result.id,
+      summary: {
+        examId,
+        studentId,
+        examSubjectId: input.examSubjectId,
+        oldStatus: outcome.oldStatus,
+        newStatus: input.status,
+        oldMarks:
+          outcome.oldMarks === null ? null : normalizeDecimal(outcome.oldMarks),
+        newMarks: newMarks === null ? null : normalizeDecimal(newMarks),
+      },
+    });
+
+    const fresh = await this.repo.findResult(ctx, examId, studentId);
+    if (fresh === null) throw new AppError("NOT_FOUND");
+    return {
+      correction: toCorrection(outcome.correction),
+      result: toResultRow(fresh),
     };
   }
 }

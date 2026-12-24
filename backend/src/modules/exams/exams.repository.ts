@@ -6,6 +6,7 @@ import {
 } from "../../common/pagination/pagination.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import type { TenantCtx } from "../../database/tenant-context.js";
+import { allowPublishedCorrection } from "../../database/tenant-raw.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
 /** Grading scale with its bands (ordered low → high). */
@@ -778,20 +779,81 @@ export class ExamsRepository {
   ): Promise<CorrectionRow> {
     return this.db.forTenant(ctx).resultCorrection.create({
       data,
-      include: {
-        examSubject: { select: { subject: { select: { name: true } } } },
-        correctedBy: { select: { name: true } },
-      },
+      include: CORRECTION_INCLUDE,
+    });
+  }
+
+  /**
+   * Correction write (P11-05): updates the locked mark row and appends the
+   * `result_corrections` row inside ONE transaction that opts into the
+   * published-marks escape hatch (`app.allow_published_correction`).
+   * Returns `null` for a missing mark and `"conflict"` for a stale version.
+   */
+  async applyCorrection(
+    ctx: TenantCtx,
+    data: {
+      schoolId: string;
+      examId: string;
+      studentId: string;
+      examSubjectId: string;
+      newStatus: "present" | "absent" | "withheld";
+      newMarks: string | null;
+      reason: string;
+      correctedById: string;
+      version?: number | undefined;
+    },
+  ): Promise<CorrectionOutcome | "conflict" | null> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      const mark = await tx.examMark.findUnique({
+        where: {
+          examSubjectId_studentId: {
+            examSubjectId: data.examSubjectId,
+            studentId: data.studentId,
+          },
+        },
+      });
+      if (mark === null) return null;
+      if (data.version !== undefined && mark.version !== data.version) {
+        return "conflict";
+      }
+      await allowPublishedCorrection(tx);
+      await tx.examMark.update({
+        where: { id: mark.id },
+        data: {
+          status: data.newStatus,
+          marksObtained: data.newMarks,
+          enteredById: data.correctedById,
+          version: { increment: 1 },
+        },
+      });
+      const correction = await tx.resultCorrection.create({
+        data: {
+          schoolId: data.schoolId,
+          examId: data.examId,
+          studentId: data.studentId,
+          examSubjectId: data.examSubjectId,
+          oldStatus: mark.status,
+          newStatus: data.newStatus,
+          oldMarks: mark.marksObtained,
+          newMarks: data.newMarks,
+          reason: data.reason,
+          correctedById: data.correctedById,
+        },
+        include: CORRECTION_INCLUDE,
+      });
+      return {
+        correction,
+        oldStatus: mark.status,
+        oldMarks:
+          mark.marksObtained === null ? null : mark.marksObtained.toString(),
+      };
     });
   }
 
   listCorrections(ctx: TenantCtx, examId: string): Promise<CorrectionRow[]> {
     return this.db.forTenant(ctx).resultCorrection.findMany({
       where: { examId },
-      include: {
-        examSubject: { select: { subject: { select: { name: true } } } },
-        correctedBy: { select: { name: true } },
-      },
+      include: CORRECTION_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
   }
@@ -821,12 +883,20 @@ export type ResultRow = Prisma.ExamResultGetPayload<{
   include: typeof RESULT_INCLUDE;
 }>;
 
+export const CORRECTION_INCLUDE = {
+  examSubject: { select: { subject: { select: { name: true } } } },
+  correctedBy: { select: { name: true } },
+} as const;
+
 export type CorrectionRow = Prisma.ResultCorrectionGetPayload<{
-  include: {
-    examSubject: { select: { subject: { select: { name: true } } } };
-    correctedBy: { select: { name: true } };
-  };
+  include: typeof CORRECTION_INCLUDE;
 }>;
+
+export interface CorrectionOutcome {
+  readonly correction: CorrectionRow;
+  readonly oldStatus: "present" | "absent" | "withheld";
+  readonly oldMarks: string | null;
+}
 
 export interface ResultWriteRow {
   readonly studentId: string;

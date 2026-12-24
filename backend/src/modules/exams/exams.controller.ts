@@ -11,6 +11,7 @@ import {
   Query,
 } from "@nestjs/common";
 import {
+  CorrectResultSchema,
   CreateExamSchema,
   CreateGradingScaleSchema,
   ExamListQuerySchema,
@@ -26,6 +27,8 @@ import {
   type GradingScale,
   type GradingScaleList,
   type MarksGrid,
+  type CorrectResultInput,
+  type CorrectResultResponse,
   type SaveMarksInput,
   type SaveMarksResult,
   type UpdateExamInput,
@@ -218,6 +221,30 @@ export class ExamsController {
       requireSchoolId(tenant.schoolId),
       callerOf(user),
       requireUuid(id),
+      body,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Published-result corrections (P11-05)
+  // -------------------------------------------------------------------------
+
+  @RequirePermission("results.correct")
+  @Post("exams/:id/results/:studentId/corrections")
+  @HttpCode(200)
+  correctResult(
+    @Param("id") id: string,
+    @Param("studentId") studentId: string,
+    @Body({ schema: CorrectResultSchema }) body: CorrectResultInput,
+    @CurrentTenant() tenant: CurrentTenantData,
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<CorrectResultResponse> {
+    return this.exams.correctResult(
+      tenantCtxOf(tenant, user),
+      requireSchoolId(tenant.schoolId),
+      callerOf(user),
+      requireUuid(id),
+      requireUuid(studentId),
       body,
     );
   }

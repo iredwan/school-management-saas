@@ -169,6 +169,19 @@ export async function tryAdvisoryLock(
  * `INSERT … ON CONFLICT` update is race-safe. Kept in this file because raw
  * SQL is only allowed here (P1-08b).
  */
+/**
+ * Opens the published-marks escape hatch for the current transaction (P11-05,
+ * 05_Schema §3.8/§5): the `exam_marks_max_check` trigger rejects any write to
+ * the marks of a published exam unless `app.allow_published_correction` is
+ * `'on'` transaction-locally. Only the correction workflow calls this. Kept
+ * in this file because raw SQL is only allowed here (P1-08b).
+ */
+export async function allowPublishedCorrection(
+  tx: Pick<PrismaClient, "$executeRaw">,
+): Promise<void> {
+  await tx.$executeRaw`SELECT set_config('app.allow_published_correction', 'on', true)`;
+}
+
 /** Locks one payment row for the current transaction (P10-04 verify/void). */
 export async function lockPaymentRow(
   tx: Pick<PrismaClient, "$queryRaw">,
