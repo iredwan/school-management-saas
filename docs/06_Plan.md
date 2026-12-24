@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P9-02` · **Last completed:** `P9-01` · **Updated:** 2026-12-24
+**Next task:** `P9-04` · **Last completed:** `P9-03` · **Updated:** 2026-12-24
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -237,6 +237,8 @@
 | 2026-12-24 | P8-08/09/10 | 94f9d80 | FE: students (list/new/edit/detail), teachers (list/detail + assignments), admissions (list/new/detail), promotions wizard; bn/en catalogs |
 | 2026-12-24 | P8-08/09/10 | 9680ec1 | Playwright: 3 new journeys in users.spec.ts — full suite 5/5 green against the built stack |
 | 2026-12-24 | P9-01 | 7279844 | `attendance_models` migration + 2 models + 2 enums (contracts `dbEnumValues` 16); `attendance_sessions_unique_slot_key` (NULLS NOT DISTINCT), composite tenant FKs, updated_at triggers, RLS via `app.apply_tenant_isolation`; allow-list + counts updated (schema-drift OK: 177 objects); `attendance-models.spec.ts` 4 tests (duplicate session incl. NULL slot → 23505, duplicate record → 23505, cross-school ref rejected, RLS hides/42501) + rls.spec inventory extended (17/17) |
+| 2026-12-24 | P9-02 | 675bbec | Attendance APIs + contracts: `POST /attendance/sessions` (create-or-open by slot — unique index + 422/403 validation, teacher scope), `GET /attendance/sessions` (page/filters/teacher scope), `GET /attendance/sessions/:id`, `PUT /attendance/sessions/:id/records` (bulk upsert, active-enrollment check, duplicate student → 422), `POST .../finalize`, `POST .../reopen` (School Admin + reason, audit), `GET /attendance/summary`. D-5 edit window in `canEditSession`/`withinEditWindow`; edits after finalize audited (`attendance.records_updated`), reopen audit (`attendance.session_reopened`); server-computed `canEdit`/`editWindowEndsAt`; OpenAPI regenerated; `attendance.integration.spec.ts` 4 tests |
+| 2026-12-24 | P9-03 | 56fa105 | `attendance-summary.ts` pure module (percentage = (present+late)/counted records, 2 dp; cancelled sessions excluded from numerator+denominator unless `cancelled_sessions_count_in_percentage`); `attendance-summary.spec.ts` 9 deterministic unit tests (including the cancelled-session policy on/off) |
 ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-token`, `a.b.c`, `.`, over-long) → 400 VALIDATION_ERROR, tampered payload/signature/wrong secret rejected, correctly-signed invalid payload shapes rejected. Verify: unit 74/74; lint/typecheck/build 0 |
 | 2026-12-19 | WF-23 | cf36345 | CI audit-gate fix: root `overrides` pins `cross-spawn@7.1.2` (critical Windows command/argument-injection advisories, vulnerable 7.0.0–7.1.0; transitive via `eslint` + `@prisma/dev` → `foreground-child`); lock diff touches only `cross-spawn` (linux optional bindings intact); `npm ls cross-spawn` → single 7.1.2 (deduped/overridden); `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities; `npm audit signatures` → 174 verified attestations, exit 0; publish age 20 days ✓ WF-07. Bookkeeping: this row had been inserted into the P11 task list by 3f17021 and was moved here (review fix) |
 | 2026-12-23 | P4-01 | 648b41c | `tokens.css` (light/dark semantic tokens, data-viz, z-index, motion, type scale with bn line-height 1.15, print/forced-colors/reduced-motion), `next/font` Inter + Noto Sans Bengali, `sms_theme` cookie SSR `data-theme`, render-blocking `public/theme-init.js` no-flash resolver, `lib/theme.ts`, frontend vitest setup + 15 unit tests (contrast pairs WCAG AA + theme resolver). Verify: lint/typecheck/build 0; frontend 15/15, backend suite green; served HTML shows data-theme per cookie + built CSS carries the dark block |
@@ -389,8 +391,8 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 
 ## P9 — Attendance
 - [x] **P9-01** Models + RLS: `attendance_sessions`, `attendance_records` (+ unique constraints). *Verify:* duplicate session/record blocked at DB. — ✅ 2026-12-24 7279844 (`attendance-models.spec.ts` 4 tests + RLS inventory)
-- [ ] **P9-02** APIs: create/open session, bulk upsert records, finalize, reopen (admin, reason), list, summary. *Verify:* edit-window rules (D-5); teacher scope; edits after finalize audited.
-- [ ] **P9-03** Summary/percentage service (cancelled-session policy from settings). *Verify:* deterministic unit tests.
+- [x] **P9-02** APIs: create/open session, bulk upsert records, finalize, reopen (admin, reason), list, summary. *Verify:* edit-window rules (D-5); teacher scope; edits after finalize audited. — ✅ 2026-12-24 675bbec (`attendance.integration.spec.ts` 4 tests)
+- [x] **P9-03** Summary/percentage service (cancelled-session policy from settings). *Verify:* deterministic unit tests. — ✅ 2026-12-24 56fa105 (`attendance-summary.spec.ts` 9 tests)
 - [ ] **P9-04** FE `/app/attendance` list + `/take` (mark-all-present, live counts, 44 px targets, retry banner) + session detail. *Verify:* Playwright on a 360 px viewport; <60 s flow timing logged.
 
 ## P10 — Fees & payments
