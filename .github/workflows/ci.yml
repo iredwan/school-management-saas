@@ -160,6 +160,50 @@ jobs:
       - run: npm run prisma:migrate:deploy -w backend
       - run: npm run test:integration -w backend
 
+  tenant-isolation:
+    # P5-06: dedicated required check — the cross-tenant isolation suite
+    # (backend/test/integration/tenant-isolation.spec.ts) runs against the
+    # same throwaway Postgres setup as the integration job.
+    needs: install
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: cipgpw
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      MIGRATION_DATABASE_URL: postgresql://sms_owner:ciownerpw@localhost:5432/sms_test
+      DATABASE_URL: postgresql://sms_owner:ciownerpw@localhost:5432/sms_test
+      SMS_APP_DATABASE_URL: postgresql://sms_app:ciapppw@localhost:5432/sms_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @sms/contracts
+      - run: npm run generate -w backend
+      - name: Create throwaway roles and sms_test database
+        env:
+          ADMIN_DATABASE_URL: postgresql://postgres:cipgpw@localhost:5432/postgres
+          SMS_OWNER_PASSWORD: ciownerpw
+          SMS_APP_PASSWORD: ciapppw
+        run: node backend/scripts/ci-db-init.mjs
+      - run: npm run prisma:migrate:deploy -w backend
+      - name: Cross-tenant isolation suite (P5-06)
+        run: npx vitest run --config vitest.integration.config.ts test/integration/tenant-isolation.spec.ts
+        working-directory: backend
+
   build:
     needs: install
     runs-on: ubuntu-latest
