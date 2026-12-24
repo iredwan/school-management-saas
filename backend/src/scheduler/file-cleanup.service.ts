@@ -79,6 +79,9 @@ export class FileCleanupService {
                 createdAt: { lt: staleBefore },
               },
             ],
+            // A file a report export still points at (FK RESTRICT) must keep
+            // its metadata row and bytes: purging it would fail the whole run.
+            reportExports: { none: {} },
           },
           include: { variants: { select: { storageKey: true } } },
           take: BATCH_LIMIT,
