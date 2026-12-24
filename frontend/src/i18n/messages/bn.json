@@ -580,5 +580,268 @@
         "code": "অক্ষর, সংখ্যা, ডট, ড্যাশ বা আন্ডারস্কোর ব্যবহার করুন (স্পেস নয়)।"
       }
     }
+  },
+  "students": {
+    "title": "শিক্ষার্থী",
+    "description": "আপনার স্কুলের শিক্ষার্থী, তাদের অভিভাবক ও শ্রেণি।",
+    "new": "শিক্ষার্থী যোগ করুন",
+    "newDescription": "শিক্ষার্থীর তথ্য, অভিভাবক ও প্রথম ভর্তি যোগ করুন।",
+    "edit": "সম্পাদনা",
+    "editTitle": "{name} সম্পাদনা",
+    "view": "দেখুন",
+    "backToList": "শিক্ষার্থী তালিকায় ফিরুন",
+    "backToDetail": "শিক্ষার্থীর পাতায় ফিরুন",
+    "search": "খুঁজুন",
+    "searchPlaceholder": "নাম, শিক্ষার্থী আইডি বা অভিভাবকের ফোন",
+    "statusFilter": "অবস্থা",
+    "noResults": "এই ফিল্টারে কোনো শিক্ষার্থী নেই",
+    "clearFilters": "ফিল্টার মুছুন",
+    "error": "শিক্ষার্থী তালিকা লোড করা যায়নি।",
+    "emptyTitle": "এখনো কোনো শিক্ষার্থী নেই",
+    "emptyDescription": "ভর্তি, উপস্থিতি ও ফি শুরু করতে প্রথম শিক্ষার্থী যোগ করুন।",
+    "created": "শিক্ষার্থী যোগ হয়েছে।",
+    "saved": "শিক্ষার্থীর তথ্য সংরক্ষিত হয়েছে।",
+    "deactivated": "শিক্ষার্থী নিষ্ক্রিয় হয়েছে।",
+    "reactivated": "শিক্ষার্থী পুনরায় সক্রিয় হয়েছে।",
+    "photoUpdated": "ছবি হালনাগাদ হয়েছে।",
+    "uploadPhoto": "ছবি আপলোড করুন",
+    "noEnrollments": "এখনো কোনো ভর্তি নেই।",
+    "deactivate": "নিষ্ক্রিয় করুন",
+    "reactivate": "পুনরায় সক্রিয় করুন",
+    "deactivateTitle": "শিক্ষার্থী নিষ্ক্রিয় করবেন?",
+    "deactivateDescription": "{name} নিষ্ক্রিয় হবে। ভর্তি, উপস্থিতি ও ফি-র ইতিহাস সংরক্ষিত থাকবে।",
+    "reactivateTitle": "শিক্ষার্থী পুনরায় সক্রিয় করবেন?",
+    "reactivateDescription": "{name} আবার সক্রিয় হবে।",
+    "columns": {
+      "photo": "ছবি",
+      "studentCode": "শিক্ষার্থী আইডি",
+      "name": "নাম",
+      "class": "শ্রেণি",
+      "guardianPhone": "অভিভাবকের ফোন",
+      "status": "অবস্থা",
+      "actions": "কাজ"
+    },
+    "status": {
+      "all": "সব অবস্থা",
+      "active": "সক্রিয়",
+      "inactive": "নিষ্ক্রিয়",
+      "graduated": "স্নাতক",
+      "transferred": "বদলি"
+    },
+    "gender": {
+      "unspecified": "উল্লেখ নেই",
+      "male": "ছেলে",
+      "female": "মেয়ে",
+      "other": "অন্য"
+    },
+    "enrollmentStatus": {
+      "active": "সক্রিয়",
+      "promoted": "উন্নীত",
+      "completed": "সম্পন্ন",
+      "withdrawn": "অপসারিত",
+      "repeated": "পুনরাবৃত্ত"
+    },
+    "pagination": {
+      "showing": "{total}-এর মধ্যে {from}–{to} দেখানো হচ্ছে",
+      "previous": "আগের",
+      "next": "পরের"
+    },
+    "tabs": {
+      "overview": "সারসংক্ষেপ",
+      "enrollments": "ভর্তির ইতিহাস"
+    },
+    "form": {
+      "basic": "মৌলিক তথ্য",
+      "fullName": "পুরো নাম",
+      "dateOfBirth": "জন্মতারিখ",
+      "gender": "লিঙ্গ",
+      "phone": "ফোন",
+      "admittedOn": "ভর্তির তারিখ",
+      "address": "ঠিকানা",
+      "guardians": "অভিভাবক",
+      "addGuardian": "অভিভাবক যোগ করুন",
+      "noGuardians": "কোনো অভিভাবক যোগ করা হয়নি।",
+      "guardianNumber": "অভিভাবক {number}",
+      "removeGuardian": "অভিভাবক সরান",
+      "guardianName": "অভিভাবকের নাম",
+      "relation": "সম্পর্ক",
+      "guardianPhone": "অভিভাবকের ফোন",
+      "primaryGuardian": "প্রধান অভিভাবক",
+      "enrollment": "ভর্তি",
+      "academicYear": "শিক্ষাবর্ষ",
+      "class": "শ্রেণি",
+      "section": "শাখা",
+      "rollNo": "রোল নম্বর",
+      "choose": "বেছে নিন…",
+      "noOptions": "কিছু নেই",
+      "errors": {
+        "fullName": "শিক্ষার্থীর নাম লিখুন।",
+        "dateOfBirth": "জন্মতারিখ অতীতে হতে হবে।",
+        "guardianName": "অভিভাবকের নাম লিখুন।",
+        "guardianRelation": "সম্পর্ক লিখুন।"
+      }
+    },
+    "duplicate": {
+      "title": "সম্ভাব্য একই শিক্ষার্থী",
+      "description": "একই রকম শিক্ষার্থী আগেই আছে। তালিকা দেখে নিশ্চিত করুন, তারপর যোগ করুন বা বাতিল করুন।",
+      "confirm": "তবুও যোগ করুন"
+    }
+  },
+  "teachers": {
+    "title": "শিক্ষক",
+    "description": "শিক্ষকদের প্রোফাইল ও তাদের নির্ধারিত শ্রেণি।",
+    "detailTitle": "শিক্ষক",
+    "new": "নতুন শিক্ষক",
+    "edit": "সম্পাদনা",
+    "editTitle": "শিক্ষক সম্পাদনা",
+    "view": "দেখুন",
+    "backToList": "শিক্ষক তালিকায় ফিরুন",
+    "search": "খুঁজুন",
+    "searchPlaceholder": "নাম, কর্মচারী কোড, ফোন বা ইমেইল",
+    "statusFilter": "অবস্থা",
+    "noResults": "এই ফিল্টারে কোনো শিক্ষক নেই",
+    "clearFilters": "ফিল্টার মুছুন",
+    "error": "শিক্ষক তালিকা লোড করা যায়নি।",
+    "emptyTitle": "এখনো কোনো শিক্ষক নেই",
+    "emptyDescription": "শ্রেণি ও বিষয় নির্ধারণ করতে শিক্ষকের প্রোফাইল যোগ করুন।",
+    "created": "শিক্ষক যোগ হয়েছে।",
+    "saved": "শিক্ষকের তথ্য সংরক্ষিত হয়েছে।",
+    "deactivated": "শিক্ষক নিষ্ক্রিয় হয়েছেন।",
+    "reactivated": "শিক্ষক পুনরায় সক্রিয় হয়েছেন।",
+    "deactivate": "নিষ্ক্রিয় করুন",
+    "reactivate": "পুনরায় সক্রিয় করুন",
+    "deactivateTitle": "শিক্ষক নিষ্ক্রিয় করবেন?",
+    "deactivateDescription": "{name} নিষ্ক্রিয় হবেন এবং সক্রিয় নির্ধারণগুলো বন্ধ হবে। ইতিহাস সংরক্ষিত থাকবে।",
+    "reactivateTitle": "শিক্ষক পুনরায় সক্রিয় করবেন?",
+    "reactivateDescription": "{name} আবার সক্রিয় হবেন।",
+    "columns": {
+      "employeeCode": "কর্মচারী কোড",
+      "name": "নাম",
+      "phone": "ফোন",
+      "email": "ইমেইল",
+      "joinedOn": "যোগদান",
+      "status": "অবস্থা",
+      "actions": "কাজ"
+    },
+    "status": {
+      "all": "সব অবস্থা",
+      "active": "সক্রিয়",
+      "inactive": "নিষ্ক্রিয়"
+    },
+    "pagination": {
+      "showing": "{total}-এর মধ্যে {from}–{to} দেখানো হচ্ছে",
+      "previous": "আগের",
+      "next": "পরের"
+    },
+    "tabs": {
+      "profile": "প্রোফাইল",
+      "assignments": "নির্ধারণ"
+    },
+    "assignments": {
+      "academicYear": "শিক্ষাবর্ষ",
+      "class": "শ্রেণি",
+      "section": "শাখা",
+      "subject": "বিষয়",
+      "classTeacher": "শ্রেণি-শিক্ষক",
+      "add": "নির্ধারণ যোগ করুন",
+      "added": "নির্ধারণ যোগ হয়েছে।",
+      "removed": "নির্ধারণ মুছে ফেলা হয়েছে।",
+      "remove": "সরান",
+      "empty": "এখনো কোনো নির্ধারণ নেই।"
+    }
+  },
+  "admissions": {
+    "title": "ভর্তি",
+    "description": "ভর্তির আবেদন ও তার পর্যালোচনা প্রবাহ।",
+    "detailTitle": "আবেদন",
+    "new": "নতুন আবেদন",
+    "newDescription": "পর্যালোচনার জন্য একটি ভর্তির আবেদন লিপিবদ্ধ করুন।",
+    "backToList": "ভর্তি তালিকায় ফিরুন",
+    "search": "খুঁজুন",
+    "searchPlaceholder": "আবেদনকারী, আবেদন নম্বর বা অভিভাবকের ফোন",
+    "statusFilter": "অবস্থা ফিল্টার",
+    "noResults": "এই ফিল্টারে কোনো আবেদন নেই",
+    "clearFilters": "ফিল্টার মুছুন",
+    "error": "আবেদনগুলো লোড করা যায়নি।",
+    "emptyTitle": "এখনো কোনো আবেদন নেই",
+    "emptyDescription": "ভর্তি কার্যক্রম শুরু করতে একটি আবেদন তৈরি করুন।",
+    "open": "খুলুন",
+    "openStudent": "শিক্ষার্থীর রেকর্ড খুলুন",
+    "decisionNote": "সিদ্ধান্তের নোট",
+    "approveDescription": "শ্রেণি, শাখা ও রোল নম্বর নিশ্চিত করুন। শিক্ষার্থী, অভিভাবক লিংক ও প্রথম ভর্তি একসাথে তৈরি হবে।",
+    "rejectDescription": "আবেদন কেন প্রত্যাখ্যাত হয়েছে তা লিখুন।",
+    "status": {
+      "all": "সব",
+      "draft": "খসড়া",
+      "submitted": "জমা",
+      "under_review": "পর্যালোচনায়",
+      "approved": "অনুমোদিত",
+      "rejected": "প্রত্যাখ্যাত"
+    },
+    "columns": {
+      "applicationNo": "আবেদন নম্বর",
+      "applicant": "আবেদনকারী",
+      "target": "লক্ষ্য শ্রেণি",
+      "guardianPhone": "অভিভাবকের ফোন",
+      "status": "অবস্থা",
+      "actions": "কাজ"
+    },
+    "pagination": {
+      "showing": "{total}-এর মধ্যে {from}–{to} দেখানো হচ্ছে",
+      "previous": "আগের",
+      "next": "পরের"
+    },
+    "actions": {
+      "submit": "আবেদন জমা দিন",
+      "review": "পর্যালোচনা শুরু করুন",
+      "approve": "অনুমোদন",
+      "reject": "প্রত্যাখ্যান"
+    },
+    "toasts": {
+      "submitted": "আবেদন জমা হয়েছে।",
+      "under_review": "পর্যালোচনা শুরু হয়েছে।",
+      "approved": "আবেদন অনুমোদিত — শিক্ষার্থী তৈরি হয়েছে।",
+      "rejected": "আবেদন প্রত্যাখ্যাত হয়েছে।"
+    },
+    "form": {
+      "applicantName": "আবেদনকারীর নাম",
+      "guardianEmail": "অভিভাবকের ইমেইল",
+      "previousSchool": "পূর্বের স্কুল",
+      "errors": {
+        "note": "সিদ্ধান্তের কারণ লিখুন।"
+      }
+    }
+  },
+  "promotions": {
+    "title": "বছরান্তের উন্নীতকরণ",
+    "description": "কোন শিক্ষার্থী উঠবে, বার্ষিক হবে বা আটকে থাকবে তা আগে দেখুন, তারপর একবারে কার্যকর করুন।",
+    "step1": "১ · উৎস ও লক্ষ্য নির্বাচন",
+    "step2": "২ · প্রাক-দর্শন",
+    "step4": "৪ · ফলাফল",
+    "fromYear": "যে বছর থেকে",
+    "fromClass": "যে শ্রেণি থেকে",
+    "fromSection": "যে শাখা থেকে",
+    "toYear": "যে বছরে",
+    "toClass": "যে শ্রেণিতে",
+    "toSection": "যে শাখায়",
+    "preview": "প্রাক-দর্শন",
+    "refreshPreview": "প্রাক-দর্শন হালনাগাদ",
+    "execute": "উন্নীতকরণ কার্যকর করুন",
+    "executed": "উন্নীতকরণ কার্যকর হয়েছে।",
+    "emptyTitle": "উন্নীত করার কিছু নেই",
+    "emptyDescription": "নির্বাচিত উৎসে কোনো সক্রিয় ভর্তি নেই।",
+    "counts": "উন্নীত: {promoted} · পুনরাবৃত্ত: {repeated} · বাদ: {skipped}",
+    "confirmTitle": "উন্নীতকরণ কার্যকর করবেন?",
+    "confirmDescription": "উন্নীত: {promoted} · পুনরাবৃত্ত: {repeated} · বাদ: {skipped}। নতুন বছরের ভর্তি তৈরি হবে এবং পুরনো ভর্তি ইতিহাস হিসেবে থাকবে।",
+    "columns": {
+      "outcome": "ফলাফল",
+      "repeat": "পুনরাবৃত্ত"
+    },
+    "outcome": {
+      "promoted": "উন্নীত",
+      "repeated": "পুনরাবৃত্ত",
+      "skipped": "বাদ",
+      "error": "ত্রুটি"
+    }
   }
 }

@@ -580,5 +580,268 @@
         "code": "Use letters, digits, dot, dash or underscore (no spaces)."
       }
     }
+  },
+  "students": {
+    "title": "Students",
+    "description": "Students enrolled in your school with their guardians and classes.",
+    "new": "Add student",
+    "newDescription": "Add the student's details, guardians and first enrollment.",
+    "edit": "Edit",
+    "editTitle": "Edit {name}",
+    "view": "View",
+    "backToList": "Back to students",
+    "backToDetail": "Back to the student",
+    "search": "Search",
+    "searchPlaceholder": "Search by name, student ID or guardian phone",
+    "statusFilter": "Status",
+    "noResults": "No students match these filters",
+    "clearFilters": "Clear filters",
+    "error": "Couldn't load the students.",
+    "emptyTitle": "No students yet",
+    "emptyDescription": "Add the first student to start enrollment, attendance and fees.",
+    "created": "Student added.",
+    "saved": "Student saved.",
+    "deactivated": "Student deactivated.",
+    "reactivated": "Student reactivated.",
+    "photoUpdated": "Photo updated.",
+    "uploadPhoto": "Upload photo",
+    "noEnrollments": "No enrollments yet.",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "deactivateTitle": "Deactivate student?",
+    "deactivateDescription": "{name} becomes inactive. Enrollment, attendance and fee history are kept.",
+    "reactivateTitle": "Reactivate student?",
+    "reactivateDescription": "{name} becomes active again.",
+    "columns": {
+      "photo": "Photo",
+      "studentCode": "Student ID",
+      "name": "Name",
+      "class": "Class",
+      "guardianPhone": "Guardian phone",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "all": "All statuses",
+      "active": "Active",
+      "inactive": "Inactive",
+      "graduated": "Graduated",
+      "transferred": "Transferred"
+    },
+    "gender": {
+      "unspecified": "Not specified",
+      "male": "Male",
+      "female": "Female",
+      "other": "Other"
+    },
+    "enrollmentStatus": {
+      "active": "Active",
+      "promoted": "Promoted",
+      "completed": "Completed",
+      "withdrawn": "Withdrawn",
+      "repeated": "Repeated"
+    },
+    "pagination": {
+      "showing": "Showing {from}–{to} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "enrollments": "Enrollment history"
+    },
+    "form": {
+      "basic": "Basic information",
+      "fullName": "Full name",
+      "dateOfBirth": "Date of birth",
+      "gender": "Gender",
+      "phone": "Phone",
+      "admittedOn": "Admission date",
+      "address": "Address",
+      "guardians": "Guardians",
+      "addGuardian": "Add guardian",
+      "noGuardians": "No guardians added.",
+      "guardianNumber": "Guardian {number}",
+      "removeGuardian": "Remove guardian",
+      "guardianName": "Guardian name",
+      "relation": "Relationship",
+      "guardianPhone": "Guardian phone",
+      "primaryGuardian": "Primary guardian",
+      "enrollment": "Enrollment",
+      "academicYear": "Academic year",
+      "class": "Class",
+      "section": "Section",
+      "rollNo": "Roll number",
+      "choose": "Choose…",
+      "noOptions": "No matches",
+      "errors": {
+        "fullName": "Enter the student's name.",
+        "dateOfBirth": "The date of birth must be in the past.",
+        "guardianName": "Enter the guardian's name.",
+        "guardianRelation": "Enter the relationship."
+      }
+    },
+    "duplicate": {
+      "title": "Possible duplicate",
+      "description": "A similar student already exists. Check the list, then create the student anyway or cancel.",
+      "confirm": "Create anyway"
+    }
+  },
+  "teachers": {
+    "title": "Teachers",
+    "description": "Teacher profiles and the classes they are assigned to.",
+    "detailTitle": "Teacher",
+    "new": "New teacher",
+    "edit": "Edit",
+    "editTitle": "Edit teacher",
+    "view": "View",
+    "backToList": "Back to teachers",
+    "search": "Search",
+    "searchPlaceholder": "Search by name, employee code, phone or email",
+    "statusFilter": "Status",
+    "noResults": "No teachers match these filters",
+    "clearFilters": "Clear filters",
+    "error": "Couldn't load the teachers.",
+    "emptyTitle": "No teachers yet",
+    "emptyDescription": "Add teacher profiles so you can assign classes and subjects.",
+    "created": "Teacher added.",
+    "saved": "Teacher saved.",
+    "deactivated": "Teacher deactivated.",
+    "reactivated": "Teacher reactivated.",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "deactivateTitle": "Deactivate teacher?",
+    "deactivateDescription": "{name} becomes inactive and their active assignments are closed. History is kept.",
+    "reactivateTitle": "Reactivate teacher?",
+    "reactivateDescription": "{name} becomes active again.",
+    "columns": {
+      "employeeCode": "Employee code",
+      "name": "Name",
+      "phone": "Phone",
+      "email": "Email",
+      "joinedOn": "Joined",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "all": "All statuses",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "pagination": {
+      "showing": "Showing {from}–{to} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "tabs": {
+      "profile": "Profile",
+      "assignments": "Assignments"
+    },
+    "assignments": {
+      "academicYear": "Academic year",
+      "class": "Class",
+      "section": "Section",
+      "subject": "Subject",
+      "classTeacher": "Class teacher",
+      "add": "Add assignment",
+      "added": "Assignment added.",
+      "removed": "Assignment removed.",
+      "remove": "Remove",
+      "empty": "No assignments yet."
+    }
+  },
+  "admissions": {
+    "title": "Admissions",
+    "description": "Admission applications and their review workflow.",
+    "detailTitle": "Application",
+    "new": "New application",
+    "newDescription": "Record an admission application for review.",
+    "backToList": "Back to admissions",
+    "search": "Search",
+    "searchPlaceholder": "Search by applicant, application no or guardian phone",
+    "statusFilter": "Status filter",
+    "noResults": "No applications match these filters",
+    "clearFilters": "Clear filters",
+    "error": "Couldn't load the applications.",
+    "emptyTitle": "No applications yet",
+    "emptyDescription": "Create an application to start the admission workflow.",
+    "open": "Open",
+    "openStudent": "Open the student record",
+    "decisionNote": "Decision note",
+    "approveDescription": "Confirm the class, section and roll number. The student, guardian link and first enrollment are created together.",
+    "rejectDescription": "Explain why the application was rejected.",
+    "status": {
+      "all": "All",
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "under_review": "Under review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "columns": {
+      "applicationNo": "Application no",
+      "applicant": "Applicant",
+      "target": "Target class",
+      "guardianPhone": "Guardian phone",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "pagination": {
+      "showing": "Showing {from}–{to} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "actions": {
+      "submit": "Submit application",
+      "review": "Start review",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "toasts": {
+      "submitted": "Application submitted.",
+      "under_review": "Review started.",
+      "approved": "Application approved — student created.",
+      "rejected": "Application rejected."
+    },
+    "form": {
+      "applicantName": "Applicant name",
+      "guardianEmail": "Guardian email",
+      "previousSchool": "Previous school",
+      "errors": {
+        "note": "Enter a reason for the decision."
+      }
+    }
+  },
+  "promotions": {
+    "title": "Year-end promotion",
+    "description": "Preview which students move up, repeat or are blocked, then execute once.",
+    "step1": "1 · Choose the source and target",
+    "step2": "2 · Preview",
+    "step4": "4 · Results",
+    "fromYear": "From year",
+    "fromClass": "From class",
+    "fromSection": "From section",
+    "toYear": "To year",
+    "toClass": "To class",
+    "toSection": "To section",
+    "preview": "Preview",
+    "refreshPreview": "Refresh preview",
+    "execute": "Execute promotion",
+    "executed": "Promotion executed.",
+    "emptyTitle": "Nothing to promote",
+    "emptyDescription": "There are no active enrollments in the selected source.",
+    "counts": "Promoted: {promoted} · Repeated: {repeated} · Skipped: {skipped}",
+    "confirmTitle": "Execute the promotion?",
+    "confirmDescription": "Promoted: {promoted} · Repeated: {repeated} · Skipped: {skipped}. This creates the new year's enrollments and keeps the old ones as history.",
+    "columns": {
+      "outcome": "Outcome",
+      "repeat": "Repeat"
+    },
+    "outcome": {
+      "promoted": "Promoted",
+      "repeated": "Repeated",
+      "skipped": "Skipped",
+      "error": "Error"
+    }
   }
 }

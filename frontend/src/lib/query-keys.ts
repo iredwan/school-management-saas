@@ -15,4 +15,11 @@ export const queryKeys = {
   subjects: (query: object = {}) => ["academics", "subjects", query] as const,
   classSubjects: (classId: string) =>
     ["academics", "class-subjects", classId] as const,
+  students: (query: object = {}) => ["students", "list", query] as const,
+  student: (id: string) => ["students", "detail", id] as const,
+  teachers: (query: object = {}) => ["teachers", "list", query] as const,
+  teacher: (id: string) => ["teachers", "detail", id] as const,
+  teacherAssignments: (id: string) => ["teachers", "assignments", id] as const,
+  admissions: (query: object = {}) => ["admissions", "list", query] as const,
+  admission: (id: string) => ["admissions", "detail", id] as const,
 };
