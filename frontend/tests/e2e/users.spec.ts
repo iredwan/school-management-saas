@@ -12,7 +12,10 @@ const PASSWORD = ["e2e", "Users", "Passphrase", "1"].join("-");
 // NOTE: the e2e run shares one backend process and the register rate limit
 // is 5/hour per IP (in-memory, ADR-007). The other spec files use 3
 // registrations, so this file may only use 2: one admin and one invited
-// teacher. Settings and users therefore share one test and one admin.
+// teacher. Settings, users and the academic structure therefore share the
+// same admin (the second test signs that admin in again — no registration).
+
+let adminLogin: { email: string; password: string } | undefined;
 
 test("settings and users: profile/policies, invite → accept, role change, suspend, blocked self-escalation", async ({
   page,
@@ -85,6 +88,7 @@ test("settings and users: profile/policies, invite → accept, role change, susp
     name: "Users Admin",
     schoolName: `Users School ${stamp}`,
   });
+  adminLogin = { email: adminEmail, password: PASSWORD };
 
   // --- /app/settings: school profile + policies ---------------------------
   await page.goto("/app/settings");
@@ -249,4 +253,127 @@ test("settings and users: profile/policies, invite → accept, role change, susp
     },
   );
   expect(escalate.status()).toBe(409);
+});
+
+test("academic structure: create → deactivate, delete hidden when referenced (P7-03)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  if (!adminLogin) throw new Error("the admin from the first test is missing");
+  const server = await page.request.get(`${API}/auth/csrf`);
+
+  // Log back in as the admin created above (no new registration — rate limit).
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(adminLogin.email);
+  await page.getByLabel("Password", { exact: true }).fill(adminLogin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+  expect(server.status()).toBe(200);
+
+  // --- Academic years: create + set as current -----------------------------
+  await page.goto("/app/academic-years");
+  await expect(
+    page.getByRole("heading", { name: "Academic years" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "New academic year" }).click();
+  await page.getByLabel("Name").fill("2026");
+  await page.getByLabel("Starts on").fill("2026-01-01");
+  await page.getByLabel("Ends on").fill("2026-12-31");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Academic year created.")).toBeVisible();
+
+  const yearRow = page.getByRole("row", { name: /2026/ });
+  await yearRow.getByRole("button", { name: "Set as current" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Set as current" })
+    .click();
+  await expect(page.getByText("Current academic year updated.")).toBeVisible();
+  await expect(yearRow.getByText("Current")).toBeVisible();
+  // The current year cannot be deleted: no Delete button, an explained hint.
+  await expect(yearRow.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expect(
+    yearRow.getByRole("img", {
+      name: /The current academic year can't be deleted/,
+    }),
+  ).toBeVisible();
+
+  // --- Classes: create, then deactivate ------------------------------------
+  await page.goto("/app/classes");
+  await page.getByRole("button", { name: "New class" }).click();
+  await page.getByLabel("Name").fill("Class 6");
+  await page.getByLabel("Code").fill("C6");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Class created.")).toBeVisible();
+
+  const classRow = page.getByRole("row", { name: /Class 6/ });
+  // Unreferenced → Delete is available.
+  await expect(classRow.getByRole("button", { name: "Delete" })).toBeVisible();
+
+  // --- Sections: create inside the new class (makes the class referenced) ---
+  await page.goto("/app/sections");
+  await page.getByRole("button", { name: "New section" }).click();
+  await page.getByRole("combobox", { name: "Class" }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByLabel("Name").fill("A");
+  await page.getByLabel("Capacity").fill("40");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Section created.")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Class 6\s*A/ })).toBeVisible();
+
+  // --- Back to classes: Delete is gone (referenced) and Deactivate works ----
+  await page.goto("/app/classes");
+  const referencedClass = page.getByRole("row", { name: /Class 6/ });
+  await expect(
+    referencedClass.getByRole("button", { name: "Delete" }),
+  ).toHaveCount(0);
+  await expect(
+    referencedClass.getByRole("img", { name: /deactivate instead/ }),
+  ).toBeVisible();
+
+  await referencedClass
+    .getByRole("button", { name: "Deactivate", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Deactivate", exact: true })
+    .click();
+  await expect(page.getByText("Class deactivated.")).toBeVisible();
+  await expect(referencedClass.getByText("Inactive")).toBeVisible();
+
+  // --- Subjects: create + assign to the class (referenced → delete hidden) --
+  await page.goto("/app/subjects");
+  await page.getByRole("button", { name: "New subject" }).click();
+  await page.getByLabel("Name").fill("Mathematics");
+  await page.getByLabel("Code").fill("MATH");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Subject created.")).toBeVisible();
+
+  await page.goto("/app/classes");
+  await page
+    .getByRole("row", { name: /Class 6/ })
+    .getByRole("button", { name: "Subjects" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("listitem")
+    .filter({ hasText: "Mathematics" })
+    .getByRole("button", { name: "Assign" })
+    .click();
+  await expect(
+    dialog
+      .getByRole("listitem")
+      .filter({ hasText: "Mathematics" })
+      .getByRole("button", { name: "Remove" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).last().click();
+
+  await page.goto("/app/subjects");
+  const subjectRow = page.getByRole("row", { name: /Mathematics/ });
+  await expect(subjectRow.getByRole("button", { name: "Delete" })).toHaveCount(
+    0,
+  );
+  await expect(
+    subjectRow.getByRole("img", { name: /deactivate instead/ }),
+  ).toBeVisible();
 });

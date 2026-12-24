@@ -44,6 +44,10 @@
     "./files": {
       "types": "./dist/files/index.d.ts",
       "import": "./dist/files/index.js"
+    },
+    "./academics": {
+      "types": "./dist/academics/index.d.ts",
+      "import": "./dist/academics/index.js"
     }
   },
   "scripts": {

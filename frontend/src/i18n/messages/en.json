@@ -154,7 +154,11 @@
     "users": "Users",
     "auditLogs": "Audit logs",
     "settings": "Settings",
-    "profile": "Profile"
+    "profile": "Profile",
+    "academicYears": "Academic years",
+    "classes": "Classes",
+    "sections": "Sections",
+    "subjects": "Subjects"
   },
   "shell": {
     "schoolSwitcher": "Switch school",
@@ -420,6 +424,160 @@
         "network": "Couldn't reach the server. Try again.",
         "server": "The file was rejected by the server.",
         "remove": "The file could not be removed."
+      }
+    }
+  },
+  "academics": {
+    "common": {
+      "search": "Search",
+      "noResults": "No results",
+      "clearSearch": "Clear filters",
+      "error": "Couldn't load this list.",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "all": "All",
+      "active": "Active",
+      "inactive": "Inactive",
+      "inUseReason": "In use — deactivate instead of deleting.",
+      "columns": {
+        "name": "Name",
+        "code": "Code",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "pagination": {
+        "showing": "Showing {from}–{to} of {total}",
+        "previous": "Previous",
+        "next": "Next"
+      }
+    },
+    "years": {
+      "title": "Academic years",
+      "description": "The school year calendar. Only one year can be current and date ranges never overlap.",
+      "new": "New academic year",
+      "editTitle": "Edit academic year",
+      "searchPlaceholder": "Search academic years",
+      "emptyTitle": "No academic years yet",
+      "emptyDescription": "Add the first academic year so classes and enrollments have a place to go.",
+      "current": "Current",
+      "setCurrent": "Set as current",
+      "created": "Academic year created.",
+      "saved": "Academic year saved.",
+      "currentSet": "Current academic year updated.",
+      "closed": "Academic year closed.",
+      "deleted": "Academic year deleted.",
+      "inUseReason": "The current academic year can't be deleted. Set another year as current first.",
+      "setCurrentTitle": "Set as current?",
+      "setCurrentDescription": "{name} becomes the current academic year. The previous current year is cleared.",
+      "closeTitle": "Close academic year?",
+      "closeDescription": "{name} is marked closed. It stays in the list for history.",
+      "deleteTitle": "Delete academic year?",
+      "deleteDescription": "{name} is removed permanently. This cannot be undone.",
+      "columns": {
+        "startsOn": "Starts on",
+        "endsOn": "Ends on",
+        "status": "Status"
+      },
+      "statuses": {
+        "planned": "Planned",
+        "active": "Active",
+        "closed": "Closed"
+      },
+      "errors": {
+        "name": "Enter a name for the academic year.",
+        "startsOn": "Choose a start date.",
+        "endsOn": "Choose an end date.",
+        "range": "The start date must be before the end date."
+      }
+    },
+    "classes": {
+      "title": "Classes",
+      "description": "Class levels used by enrollments, attendance and fees.",
+      "new": "New class",
+      "editTitle": "Edit class",
+      "searchPlaceholder": "Search by name or code",
+      "emptyTitle": "No classes yet",
+      "emptyDescription": "Add a class so sections and subjects can be attached to it.",
+      "created": "Class created.",
+      "saved": "Class saved.",
+      "deleted": "Class deleted.",
+      "activated": "Class activated.",
+      "deactivated": "Class deactivated.",
+      "subjects": "Subjects",
+      "subjectsTitle": "Subjects for {name}",
+      "subjectsDescription": "Assign the subjects taught in this class.",
+      "assign": "Assign",
+      "unassign": "Remove",
+      "deleteTitle": "Delete class?",
+      "deleteDescription": "{name} is removed permanently. This cannot be undone.",
+      "deactivateTitle": "Deactivate class?",
+      "deactivateDescription": "{name} stays in the list but can no longer be selected for new records.",
+      "activateTitle": "Activate class?",
+      "activateDescription": "{name} becomes selectable again.",
+      "columns": {
+        "sortOrder": "Order"
+      },
+      "errors": {
+        "name": "Enter a class name.",
+        "code": "Use letters, digits, dot, dash or underscore (no spaces).",
+        "sortOrder": "Enter a whole number between 0 and 1000."
+      }
+    },
+    "sections": {
+      "title": "Sections",
+      "description": "Sections split a class into groups.",
+      "new": "New section",
+      "editTitle": "Edit section",
+      "searchPlaceholder": "Search sections",
+      "emptyTitle": "No sections yet",
+      "emptyDescription": "Add a section to a class to start grouping students.",
+      "classPlaceholder": "Choose a class",
+      "capacityHint": "Optional. Maximum number of students.",
+      "created": "Section created.",
+      "saved": "Section saved.",
+      "deleted": "Section deleted.",
+      "activated": "Section activated.",
+      "deactivated": "Section deactivated.",
+      "deleteTitle": "Delete section?",
+      "deleteDescription": "{name} is removed permanently. This cannot be undone.",
+      "deactivateTitle": "Deactivate section?",
+      "deactivateDescription": "{name} stays in the list but can no longer be selected for new records.",
+      "activateTitle": "Activate section?",
+      "activateDescription": "{name} becomes selectable again.",
+      "columns": {
+        "class": "Class",
+        "capacity": "Capacity"
+      },
+      "errors": {
+        "name": "Enter a section name.",
+        "classId": "Choose the class this section belongs to.",
+        "capacity": "Enter a whole number between 1 and 500, or leave it empty."
+      }
+    },
+    "subjects": {
+      "title": "Subjects",
+      "description": "Subjects that can be taught in each class.",
+      "new": "New subject",
+      "editTitle": "Edit subject",
+      "searchPlaceholder": "Search by name or code",
+      "emptyTitle": "No subjects yet",
+      "emptyDescription": "Add a subject so it can be assigned to classes and exams.",
+      "created": "Subject created.",
+      "saved": "Subject saved.",
+      "deleted": "Subject deleted.",
+      "activated": "Subject activated.",
+      "deactivated": "Subject deactivated.",
+      "deleteTitle": "Delete subject?",
+      "deleteDescription": "{name} is removed permanently. This cannot be undone.",
+      "deactivateTitle": "Deactivate subject?",
+      "deactivateDescription": "{name} stays in the list but can no longer be selected for new records.",
+      "activateTitle": "Activate subject?",
+      "activateDescription": "{name} becomes selectable again.",
+      "errors": {
+        "name": "Enter a subject name.",
+        "code": "Use letters, digits, dot, dash or underscore (no spaces)."
       }
     }
   }
