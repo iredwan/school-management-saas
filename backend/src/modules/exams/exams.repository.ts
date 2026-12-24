@@ -1,0 +1,410 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { ExamListQuery } from "@sms/contracts";
+import {
+  escapeLike,
+  paginationArgs,
+} from "../../common/pagination/pagination.js";
+import { PrismaService } from "../../database/prisma.service.js";
+import type { TenantCtx } from "../../database/tenant-context.js";
+import type { Prisma } from "../../generated/prisma/client.js";
+
+/** Grading scale with its bands (ordered low → high). */
+export const SCALE_INCLUDE = {
+  bands: { orderBy: { minPercent: "asc" } },
+} as const;
+export type ScaleRow = Prisma.GradingScaleGetPayload<{
+  include: typeof SCALE_INCLUDE;
+}>;
+
+export const EXAM_INCLUDE = {
+  academicYear: { select: { name: true } },
+  class: { select: { name: true } },
+  gradingScale: { select: { name: true } },
+  publishedBy: { select: { name: true } },
+  subjects: {
+    include: { subject: { select: { name: true, code: true } } },
+    orderBy: { createdAt: "asc" },
+  },
+} as const;
+export type ExamRow = Prisma.ExamGetPayload<{ include: typeof EXAM_INCLUDE }>;
+
+export interface ScaleBandInput {
+  readonly minPercent: string;
+  readonly maxPercent: string;
+  readonly gradeLabel: string;
+  readonly gradePoint: string;
+  readonly isPass: boolean;
+}
+
+export interface SubjectInput {
+  readonly subjectId: string;
+  readonly maxMarks: string;
+  readonly passMarks: string;
+  readonly examDate?: string;
+}
+
+interface ScaleWrite {
+  readonly name?: string;
+  readonly isDefault?: boolean;
+}
+
+/**
+ * Exams & results repository (P11-02..P11-06, 05_Schema §3.8). Tenant-scoped
+ * Prisma client only — RLS is the authoritative boundary.
+ */
+@Injectable()
+export class ExamsRepository {
+  constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
+
+  // -------------------------------------------------------------------------
+  // Lookups
+  // -------------------------------------------------------------------------
+
+  findAcademicYear(
+    ctx: TenantCtx,
+    id: string,
+  ): Promise<{ id: string; name: string } | null> {
+    return this.db.forTenant(ctx).academicYear.findUnique({
+      where: { id },
+      select: { id: true, name: true },
+    });
+  }
+
+  findClass(
+    ctx: TenantCtx,
+    id: string,
+  ): Promise<{ id: string; name: string } | null> {
+    return this.db
+      .forTenant(ctx)
+      .class.findUnique({ where: { id }, select: { id: true, name: true } });
+  }
+
+  findSubject(
+    ctx: TenantCtx,
+    id: string,
+  ): Promise<{ id: string; name: string } | null> {
+    return this.db
+      .forTenant(ctx)
+      .subject.findUnique({ where: { id }, select: { id: true, name: true } });
+  }
+
+  findSchoolSetting(
+    ctx: TenantCtx,
+    schoolId: string,
+  ): Promise<{ defaultGradingScaleId: string | null } | null> {
+    return this.db.forTenant(ctx).schoolSetting.findUnique({
+      where: { schoolId },
+      select: { defaultGradingScaleId: true },
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Grading scales (P11-02)
+  // -------------------------------------------------------------------------
+
+  listScales(ctx: TenantCtx): Promise<ScaleRow[]> {
+    return this.db.forTenant(ctx).gradingScale.findMany({
+      include: SCALE_INCLUDE,
+      orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    });
+  }
+
+  findScale(ctx: TenantCtx, id: string): Promise<ScaleRow | null> {
+    return this.db
+      .forTenant(ctx)
+      .gradingScale.findUnique({ where: { id }, include: SCALE_INCLUDE });
+  }
+
+  async createScale(
+    ctx: TenantCtx,
+    schoolId: string,
+    data: {
+      name: string;
+      isDefault: boolean;
+      bands: readonly ScaleBandInput[];
+    },
+  ): Promise<string> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      if (data.isDefault) {
+        await tx.gradingScale.updateMany({
+          where: { isDefault: true },
+          data: { isDefault: false, version: { increment: 1 } },
+        });
+      }
+      const scale = await tx.gradingScale.create({
+        data: { schoolId, name: data.name, isDefault: data.isDefault },
+        select: { id: true },
+      });
+      await tx.gradingScaleBand.createMany({
+        data: data.bands.map((band) => ({
+          schoolId,
+          scaleId: scale.id,
+          minPercent: band.minPercent,
+          maxPercent: band.maxPercent,
+          gradeLabel: band.gradeLabel,
+          gradePoint: band.gradePoint,
+          isPass: band.isPass,
+        })),
+      });
+      if (data.isDefault) {
+        await tx.schoolSetting.update({
+          where: { schoolId },
+          data: { defaultGradingScaleId: scale.id },
+        });
+      }
+      return scale.id;
+    });
+  }
+
+  /**
+   * Optimistic update (`WHERE id = ? AND version = ?`). Returns false when the
+   * row is missing or the version is stale — the service distinguishes 404
+   * from 409 by re-reading the row.
+   */
+  async updateScale(
+    ctx: TenantCtx,
+    schoolId: string,
+    id: string,
+    write: ScaleWrite,
+    bands: readonly ScaleBandInput[] | undefined,
+    version: number,
+  ): Promise<boolean> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      if (write.isDefault === true) {
+        await tx.gradingScale.updateMany({
+          where: { isDefault: true, NOT: { id } },
+          data: { isDefault: false, version: { increment: 1 } },
+        });
+      }
+      const updated = await tx.gradingScale.updateMany({
+        where: { id, version },
+        data: {
+          ...(write.name === undefined ? {} : { name: write.name }),
+          ...(write.isDefault === undefined
+            ? {}
+            : { isDefault: write.isDefault }),
+          version: { increment: 1 },
+        },
+      });
+      if (updated.count !== 1) return false;
+      if (bands !== undefined) {
+        await tx.gradingScaleBand.deleteMany({ where: { scaleId: id } });
+        await tx.gradingScaleBand.createMany({
+          data: bands.map((band) => ({
+            schoolId,
+            scaleId: id,
+            minPercent: band.minPercent,
+            maxPercent: band.maxPercent,
+            gradeLabel: band.gradeLabel,
+            gradePoint: band.gradePoint,
+            isPass: band.isPass,
+          })),
+        });
+      }
+      if (write.isDefault === true) {
+        await tx.schoolSetting.update({
+          where: { schoolId },
+          data: { defaultGradingScaleId: id },
+        });
+      } else if (write.isDefault === false) {
+        const setting = await tx.schoolSetting.findUnique({
+          where: { schoolId },
+          select: { defaultGradingScaleId: true },
+        });
+        if (setting?.defaultGradingScaleId === id) {
+          await tx.schoolSetting.update({
+            where: { schoolId },
+            data: { defaultGradingScaleId: null },
+          });
+        }
+      }
+      return true;
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Exams (P11-02)
+  // -------------------------------------------------------------------------
+
+  async listExams(
+    ctx: TenantCtx,
+    schoolId: string,
+    query: ExamListQuery,
+  ): Promise<{ rows: ExamRow[]; total: number }> {
+    const and: Prisma.ExamWhereInput[] = [{ schoolId }];
+    if (query.academicYearId !== undefined) {
+      and.push({ academicYearId: query.academicYearId });
+    }
+    if (query.classId !== undefined) and.push({ classId: query.classId });
+    if (query.status !== undefined) and.push({ status: query.status });
+    if (query.search !== undefined) {
+      and.push({
+        name: { contains: escapeLike(query.search), mode: "insensitive" },
+      });
+    }
+    const where: Prisma.ExamWhereInput = { AND: and };
+    const args = paginationArgs(query);
+    const orderField = query.sortBy ?? "startsOn";
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      const [total, rows] = await Promise.all([
+        tx.exam.count({ where }),
+        tx.exam.findMany({
+          where,
+          include: EXAM_INCLUDE,
+          orderBy: [{ [orderField]: query.sortOrder }, { id: query.sortOrder }],
+          skip: args.skip,
+          take: args.take,
+        }),
+      ]);
+      return { rows, total };
+    });
+  }
+
+  findExam(ctx: TenantCtx, id: string): Promise<ExamRow | null> {
+    return this.db
+      .forTenant(ctx)
+      .exam.findUnique({ where: { id }, include: EXAM_INCLUDE });
+  }
+
+  findExamByUnique(
+    ctx: TenantCtx,
+    where: {
+      schoolId: string;
+      academicYearId: string;
+      classId: string;
+      name: string;
+    },
+  ): Promise<{ id: string } | null> {
+    return this.db.forTenant(ctx).exam.findUnique({
+      where: {
+        schoolId_academicYearId_classId_name: {
+          schoolId: where.schoolId,
+          academicYearId: where.academicYearId,
+          classId: where.classId,
+          name: where.name,
+        },
+      },
+      select: { id: true },
+    });
+  }
+
+  async createExam(
+    ctx: TenantCtx,
+    schoolId: string,
+    data: {
+      academicYearId: string;
+      classId: string;
+      name: string;
+      gradingScaleId: string;
+      startsOn: Date;
+      endsOn: Date;
+      subjects: readonly SubjectInput[];
+    },
+  ): Promise<string> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      const exam = await tx.exam.create({
+        data: {
+          schoolId,
+          academicYearId: data.academicYearId,
+          classId: data.classId,
+          name: data.name,
+          gradingScaleId: data.gradingScaleId,
+          startsOn: data.startsOn,
+          endsOn: data.endsOn,
+        },
+        select: { id: true },
+      });
+      await this.insertSubjects(tx, schoolId, exam.id, data.subjects);
+      return exam.id;
+    });
+  }
+
+  private async insertSubjects(
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    examId: string,
+    subjects: readonly SubjectInput[],
+  ): Promise<void> {
+    if (subjects.length === 0) return;
+    await tx.examSubject.createMany({
+      data: subjects.map((subject) => ({
+        schoolId,
+        examId,
+        subjectId: subject.subjectId,
+        maxMarks: subject.maxMarks,
+        passMarks: subject.passMarks,
+        ...(subject.examDate === undefined
+          ? {}
+          : { examDate: new Date(`${subject.examDate}T00:00:00.000Z`) }),
+      })),
+    });
+  }
+
+  /** Optimistic update (`WHERE id = ? AND version = ?`); false = stale/missing. */
+  async updateExam(
+    ctx: TenantCtx,
+    schoolId: string,
+    id: string,
+    write: {
+      name?: string;
+      gradingScaleId?: string;
+      startsOn?: Date;
+      endsOn?: Date;
+      subjects?: readonly SubjectInput[];
+    },
+    version: number,
+  ): Promise<boolean> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      const updated = await tx.exam.updateMany({
+        where: { id, version },
+        data: {
+          ...(write.name === undefined ? {} : { name: write.name }),
+          ...(write.gradingScaleId === undefined
+            ? {}
+            : { gradingScaleId: write.gradingScaleId }),
+          ...(write.startsOn === undefined ? {} : { startsOn: write.startsOn }),
+          ...(write.endsOn === undefined ? {} : { endsOn: write.endsOn }),
+          version: { increment: 1 },
+        },
+      });
+      if (updated.count !== 1) return false;
+      if (write.subjects !== undefined) {
+        await tx.examSubject.deleteMany({ where: { examId: id } });
+        await this.insertSubjects(tx, schoolId, id, write.subjects);
+      }
+      return true;
+    });
+  }
+
+  async setExamStatus(
+    ctx: TenantCtx,
+    id: string,
+    data: {
+      status: "marks_entry" | "preview" | "published";
+      publishedById?: string;
+      publishedAt?: Date;
+    },
+  ): Promise<void> {
+    await this.db.tenantTransaction(ctx, async (tx) => {
+      await tx.exam.update({
+        where: { id },
+        data: {
+          status: data.status,
+          ...(data.publishedById === undefined
+            ? {}
+            : { publishedById: data.publishedById }),
+          ...(data.publishedAt === undefined
+            ? {}
+            : { publishedAt: data.publishedAt }),
+          version: { increment: 1 },
+        },
+      });
+    });
+  }
+
+  markCountForExam(ctx: TenantCtx, examId: string): Promise<number> {
+    return this.db.forTenant(ctx).examMark.count({
+      where: { examSubject: { examId } },
+    });
+  }
+}

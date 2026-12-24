@@ -15,6 +15,7 @@ import { AdmissionsModule } from "./modules/admissions/admissions.module.js";
 import { AttendanceModule } from "./modules/attendance/attendance.module.js";
 import { PromotionsModule } from "./modules/promotions/promotions.module.js";
 import { FeesModule } from "./modules/fees/fees.module.js";
+import { ExamsModule } from "./modules/exams/exams.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { CsrfGuard } from "./modules/auth/guards/csrf.guard.js";
 import { PermissionGuard } from "./modules/auth/guards/permission.guard.js";
@@ -47,6 +48,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     AttendanceModule,
     PromotionsModule,
     FeesModule,
+    ExamsModule,
     StudentsModule,
     TeachersModule,
     MembershipsModule,
