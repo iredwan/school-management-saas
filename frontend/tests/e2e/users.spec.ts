@@ -275,7 +275,8 @@ test("academic structure: create → deactivate, delete hidden when referenced (
   await expect(
     page.getByRole("heading", { name: "Academic years" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "New academic year" }).click();
+  // The header action and the empty-state CTA are the same button twice.
+  await page.getByRole("button", { name: "New academic year" }).first().click();
   await page.getByLabel("Name").fill("2026");
   await page.getByLabel("Starts on").fill("2026-01-01");
   await page.getByLabel("Ends on").fill("2026-12-31");
@@ -300,7 +301,8 @@ test("academic structure: create → deactivate, delete hidden when referenced (
 
   // --- Classes: create, then deactivate ------------------------------------
   await page.goto("/app/classes");
-  await page.getByRole("button", { name: "New class" }).click();
+  // The header action and the empty-state CTA are the same button twice.
+  await page.getByRole("button", { name: "New class" }).first().click();
   await page.getByLabel("Name").fill("Class 6");
   await page.getByLabel("Code").fill("C6");
   await page.getByRole("button", { name: "Save" }).click();
@@ -312,7 +314,8 @@ test("academic structure: create → deactivate, delete hidden when referenced (
 
   // --- Sections: create inside the new class (makes the class referenced) ---
   await page.goto("/app/sections");
-  await page.getByRole("button", { name: "New section" }).click();
+  // The header action and the empty-state CTA are the same button twice.
+  await page.getByRole("button", { name: "New section" }).first().click();
   await page.getByRole("combobox", { name: "Class" }).click();
   await page.getByRole("option", { name: /Class 6/ }).click();
   await page.getByLabel("Name").fill("A");
@@ -343,7 +346,8 @@ test("academic structure: create → deactivate, delete hidden when referenced (
 
   // --- Subjects: create + assign to the class (referenced → delete hidden) --
   await page.goto("/app/subjects");
-  await page.getByRole("button", { name: "New subject" }).click();
+  // The header action and the empty-state CTA are the same button twice.
+  await page.getByRole("button", { name: "New subject" }).first().click();
   await page.getByLabel("Name").fill("Mathematics");
   await page.getByLabel("Code").fill("MATH");
   await page.getByRole("button", { name: "Save" }).click();
