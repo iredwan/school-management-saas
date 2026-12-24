@@ -78,6 +78,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: "fees.invoices.manage",
   },
   {
+    href: "/app/fees/payments",
+    labelKey: "feesPayments",
+    icon: ClipboardList,
+    permission: "fees.payments.record",
+  },
+  {
+    href: "/app/fees/setup",
+    labelKey: "feesSetup",
+    icon: Settings,
+    permission: "fees.invoices.manage",
+  },
+  {
     href: "/app/exams",
     labelKey: "exams",
     icon: FileText,

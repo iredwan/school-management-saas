@@ -5,7 +5,11 @@ import {
   invoiceStatusSchema,
   paymentMethodSchema,
   paymentStatusSchema,
+  type InvoiceStatus,
+  type PaymentStatus,
 } from "../enums/index.js";
+export type { InvoiceStatus, PaymentStatus };
+export { invoiceStatusSchema, paymentStatusSchema };
 import { PageQuerySchema, paginatedSchema } from "../pagination/index.js";
 
 /**

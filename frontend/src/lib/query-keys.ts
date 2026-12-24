@@ -27,4 +27,11 @@ export const queryKeys = {
   attendanceSession: (id: string) => ["attendance", "session", id] as const,
   attendanceSummary: (query: object = {}) =>
     ["attendance", "summary", query] as const,
+  feeTypes: (query: object = {}) => ["fees", "fee-types", query] as const,
+  feeStructures: (query: object = {}) =>
+    ["fees", "fee-structures", query] as const,
+  invoices: (query: object = {}) => ["fees", "invoices", query] as const,
+  invoice: (id: string) => ["fees", "invoice", id] as const,
+  payments: (query: object = {}) => ["fees", "payments", query] as const,
+  payment: (id: string) => ["fees", "payment", id] as const,
 };

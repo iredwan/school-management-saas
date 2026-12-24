@@ -729,3 +729,107 @@ test("attendance: take → mark all present → exception → save → finalize 
     page.getByRole("row", { name: /Class 6.*Finalized/ }),
   ).toBeVisible();
 });
+
+test("fees: setup → invoice → record payment → verify → balance update (P10-07)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  // Enable the audited self-verify override so a single admin can verify.
+  await page.goto("/app/settings");
+  await page.getByRole("tab", { name: "Policies" }).click();
+  const selfVerify = page.getByRole("checkbox", {
+    name: "Allow payment self-verify override",
+  });
+  if (!(await selfVerify.isChecked())) await selfVerify.click();
+  await expect(selfVerify).toBeChecked();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Policy settings saved.")).toBeVisible();
+
+  const stamp = Date.now();
+  // Ensure an academic year exists (the fees flow can run on its own).
+  await page.goto("/app/academic-years");
+  await expect(
+    page.getByRole("heading", { name: "Academic years" }),
+  ).toBeVisible();
+  const yearsEmpty = page.getByText("No academic years yet");
+  await expect(yearsEmpty.or(page.getByRole("table")).first()).toBeVisible();
+  if (await yearsEmpty.isVisible().catch(() => false)) {
+    await page
+      .getByRole("button", { name: "New academic year" })
+      .first()
+      .click();
+    await page.getByLabel("Name").fill("2026");
+    await page.getByLabel("Starts on").fill("2026-01-01");
+    await page.getByLabel("Ends on").fill("2026-12-31");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Academic year created.")).toBeVisible();
+  }
+
+  await page.goto("/app/fees/setup");
+  await expect(page.getByRole("heading", { name: "Fee setup" })).toBeVisible();
+  await page.getByRole("button", { name: "New fee type" }).click();
+  await page.getByLabel("Name").fill(`E2E Tuition ${stamp}`);
+  await page.getByLabel("Code").fill(`E${stamp % 100000}`);
+  await page.getByRole("button", { name: "Save fee type" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await page.getByRole("button", { name: "New fee structure" }).click();
+  await page.getByLabel("Amount").fill("1000");
+  await page.getByRole("button", { name: "Save fee structure" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await page.goto("/app/fees/invoices");
+  await expect(page.getByRole("heading", { name: "Invoices" })).toBeVisible();
+  await page.getByRole("button", { name: "Create invoice" }).click();
+  await page.getByRole("combobox", { name: "Student" }).click();
+  await page.getByRole("option").first().click();
+  await page.getByLabel("Amount due").fill("1000");
+  await page.getByLabel("Due date").last().fill("2026-12-15");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Create invoice" })
+    .click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await page
+    .getByRole("link", { name: /^INV-2026-/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/app\/fees\/invoices\/[0-9a-f-]+$/);
+  const invoiceUrl = page.url();
+  await expect(page.getByText("1000.00").first()).toBeVisible();
+
+  await page.goto("/app/fees/payments");
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await page.getByRole("combobox", { name: "Student" }).click();
+  await page.getByRole("option").first().click();
+  await page.getByLabel("Amount").fill("1000");
+  await page.getByLabel("Paid on").fill("2026-12-10");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Record payment" })
+    .click();
+  await expect(page).toHaveURL(/\/app\/fees\/payments\/[0-9a-f-]+$/);
+  await expect(page.getByText("Recorded", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Verify", exact: true })
+    .click();
+  await expect(page.getByText("Payment verified.")).toBeVisible();
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+
+  await page.goto(invoiceUrl);
+  await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("0.00").first()).toBeVisible();
+});

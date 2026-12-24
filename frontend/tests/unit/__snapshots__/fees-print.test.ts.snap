@@ -1,0 +1,56 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`P10-07: printable receipt stylesheet > keeps the @media print block stable (light theme, hidden chrome) 1`] = `
+"@media print {
+  :root,
+  [data-theme],
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #7c8ca1;
+    --text: #000000;
+    --text-muted: #475569;
+    --text-subtle: #5b6b80;
+    --primary: #1d4ed8;
+    --primary-hover: #1e40af;
+    --primary-subtle: #dbeafe;
+    --on-primary: #ffffff;
+    --success: #15803d;
+    --success-subtle: #dcfce7;
+    --warning: #b45309;
+    --warning-subtle: #fef3c7;
+    --danger: #b91c1c;
+    --danger-subtle: #fee2e2;
+    --info: #0369a1;
+    --info-subtle: #e0f2fe;
+    --focus: #2563eb;
+  }
+
+  nav,
+  aside,
+  header,
+  footer {
+    display: none;
+  }
+}
+
+@theme {
+  --animate-shake: shake 200ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
+
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-4px);
+    }
+    75% {
+      transform: translateX(4px);
+    }
+  }
+}"
+`;
