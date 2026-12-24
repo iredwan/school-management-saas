@@ -680,13 +680,13 @@ export class ExamsRepository {
       sectionId?: string;
       subjectId?: string;
       published?: boolean;
-      scopeClassIds?: readonly string[] | null;
+      scope?: readonly { academicYearId: string; classId: string }[] | null;
     },
   ): Promise<{ rows: ResultRow[]; total: number }> {
     if (
-      query.scopeClassIds !== null &&
-      query.scopeClassIds !== undefined &&
-      query.scopeClassIds.length === 0
+      query.scope !== null &&
+      query.scope !== undefined &&
+      query.scope.length === 0
     ) {
       return { rows: [], total: 0 };
     }
@@ -713,8 +713,15 @@ export class ExamsRepository {
           : { publishedAt: null },
       );
     }
-    if (query.scopeClassIds !== null && query.scopeClassIds !== undefined) {
-      and.push({ exam: { classId: { in: [...query.scopeClassIds] } } });
+    if (query.scope !== null && query.scope !== undefined) {
+      and.push({
+        OR: query.scope.map((scope) => ({
+          exam: {
+            academicYearId: scope.academicYearId,
+            classId: scope.classId,
+          },
+        })),
+      });
     }
     if (query.search !== undefined) {
       const escaped = escapeLike(query.search);
@@ -731,11 +738,14 @@ export class ExamsRepository {
     }
     const where: Prisma.ExamResultWhereInput = { AND: and };
     const args = paginationArgs({ page: query.page, pageSize: query.pageSize });
+    // Default order = rank order (percentage descending); an explicit sortBy
+    // keeps the requested direction.
     const sortBy = query.sortBy ?? "percentage";
+    const sortOrder = query.sortBy === undefined ? "desc" : query.sortOrder;
     const orderBy: Prisma.ExamResultOrderByWithRelationInput[] =
       sortBy === "studentName"
-        ? [{ student: { fullName: query.sortOrder } }, { id: query.sortOrder }]
-        : [{ [sortBy]: query.sortOrder }, { id: query.sortOrder }];
+        ? [{ student: { fullName: sortOrder } }, { id: sortOrder }]
+        : [{ [sortBy]: sortOrder }, { id: sortOrder }];
     return this.db.tenantTransaction(ctx, async (tx) => {
       const [total, rows] = await Promise.all([
         tx.examResult.count({ where }),

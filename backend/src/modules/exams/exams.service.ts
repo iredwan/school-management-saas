@@ -16,6 +16,8 @@ import type {
   MarkRow,
   MarksGrid,
   ResultCorrection,
+  ResultList,
+  ResultListQuery,
   ResultRow as ResultRowView,
   Role,
   SaveMarksInput,
@@ -1066,5 +1068,55 @@ export class ExamsService {
       correction: toCorrection(outcome.correction),
       result: toResultRow(fresh),
     };
+  }
+
+  // -------------------------------------------------------------------------
+  // Results list (P11-06)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Paginated results list (`GET /results`, Business Spec §7.2 "Exams &
+   * Results"): search by student name/code, filters year/class/section/
+   * subject/exam/published, sortable. A teacher only sees the exams of the
+   * classes they are assigned to (US-022); the School Admin sees all.
+   */
+  async listResults(
+    ctx: TenantCtx,
+    schoolId: string,
+    caller: ExamsCaller,
+    query: ResultListQuery,
+  ): Promise<ResultList> {
+    let scope: Array<{ academicYearId: string; classId: string }> | null = null;
+    if (caller.role === "teacher") {
+      const scopes = await this.repo.listTeacherScopes(ctx, caller.userId);
+      const seen = new Set<string>();
+      scope = [];
+      for (const item of scopes) {
+        const key = `${item.academicYearId}:${item.classId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        scope.push({
+          academicYearId: item.academicYearId,
+          classId: item.classId,
+        });
+      }
+    }
+    const { rows, total } = await this.repo.listResultsPage(ctx, schoolId, {
+      page: query.page,
+      pageSize: query.pageSize,
+      sortOrder: query.sortOrder,
+      ...(query.search === undefined ? {} : { search: query.search }),
+      ...(query.sortBy === undefined ? {} : { sortBy: query.sortBy }),
+      ...(query.examId === undefined ? {} : { examId: query.examId }),
+      ...(query.academicYearId === undefined
+        ? {}
+        : { academicYearId: query.academicYearId }),
+      ...(query.classId === undefined ? {} : { classId: query.classId }),
+      ...(query.sectionId === undefined ? {} : { sectionId: query.sectionId }),
+      ...(query.subjectId === undefined ? {} : { subjectId: query.subjectId }),
+      ...(query.published === undefined ? {} : { published: query.published }),
+      scope,
+    });
+    return buildPageResult(rows.map(toResultRow), total, query);
   }
 }

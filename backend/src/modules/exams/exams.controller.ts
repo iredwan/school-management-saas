@@ -15,6 +15,7 @@ import {
   CreateExamSchema,
   CreateGradingScaleSchema,
   ExamListQuerySchema,
+  ResultListQuerySchema,
   SaveMarksSchema,
   UpdateExamSchema,
   UpdateExamStatusSchema,
@@ -29,6 +30,8 @@ import {
   type MarksGrid,
   type CorrectResultInput,
   type CorrectResultResponse,
+  type ResultList,
+  type ResultListQuery,
   type SaveMarksInput,
   type SaveMarksResult,
   type UpdateExamInput,
@@ -246,6 +249,25 @@ export class ExamsController {
       requireUuid(id),
       requireUuid(studentId),
       body,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Results list (P11-06)
+  // -------------------------------------------------------------------------
+
+  @RequirePermission("marks.enter")
+  @Get("results")
+  listResults(
+    @Query({ schema: ResultListQuerySchema }) query: ResultListQuery,
+    @CurrentTenant() tenant: CurrentTenantData,
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<ResultList> {
+    return this.exams.listResults(
+      tenantCtxOf(tenant, user),
+      requireSchoolId(tenant.schoolId),
+      callerOf(user),
+      query,
     );
   }
 }

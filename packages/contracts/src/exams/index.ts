@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IsoDateSchema } from "../academics/index.js";
+import { IsoDateSchema, QueryBooleanSchema } from "../academics/index.js";
 import { examStatusSchema, markStatusSchema } from "../enums/index.js";
 import { PageQuerySchema, paginatedSchema } from "../pagination/index.js";
 import type { ExamStatus, MarkStatus } from "../enums/index.js";
@@ -348,7 +348,7 @@ export const ResultListQuerySchema = PageQuerySchema(RESULT_SORT_FIELDS).extend(
     classId: z.string().uuid().optional(),
     sectionId: z.string().uuid().optional(),
     subjectId: z.string().uuid().optional(),
-    published: z.boolean().optional(),
+    published: QueryBooleanSchema.optional(),
   },
 );
 export type ResultListQuery = z.infer<typeof ResultListQuerySchema>;
