@@ -89,3 +89,34 @@ export async function currentTenantSettings(
     platformMode: row?.platform_mode === "on",
   };
 }
+
+/**
+ * Pending invitation lookup by token hash (P5-04): calls the SECURITY DEFINER
+ * function `app.find_invitation(bytea)` (05_Schema §2.3/§5), which is the only
+ * way to read an invitation before a tenant context exists. Returns only a
+ * pending row (accepted_at AND revoked_at both NULL); the caller checks
+ * expiry and that the invitation email matches the accepting user.
+ */
+export interface FoundInvitation {
+  readonly id: string;
+  readonly school_id: string;
+  readonly email: string;
+  readonly role: string;
+  readonly invited_by: string;
+  readonly expires_at: Date;
+  readonly accepted_at: Date | null;
+  readonly revoked_at: Date | null;
+  readonly created_at: Date;
+  readonly school_name: string;
+}
+
+export async function findInvitationByTokenHash(
+  db: Pick<PrismaClient, "$queryRaw">,
+  tokenHash: Uint8Array,
+): Promise<FoundInvitation | null> {
+  const rows = await db.$queryRaw<FoundInvitation[]>`
+    SELECT id, school_id, email, role::text AS role, invited_by, expires_at,
+           accepted_at, revoked_at, created_at, school_name
+    FROM app.find_invitation(${tokenHash}::bytea)`;
+  return rows[0] ?? null;
+}
