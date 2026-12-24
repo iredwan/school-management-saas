@@ -26,6 +26,7 @@ import { SchoolsModule } from "./modules/schools/schools.module.js";
 import { StudentsModule } from "./modules/students/students.module.js";
 import { TeachersModule } from "./modules/teachers/teachers.module.js";
 import { FilesModule } from "./modules/files/files.module.js";
+import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
 import { NoticesModule } from "./modules/notices/notices.module.js";
 import { MembershipsModule } from "./modules/memberships/memberships.module.js";
 import { InvitationsModule } from "./modules/memberships/invitations.module.js";
@@ -56,6 +57,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     InvitationsModule,
     FilesModule,
     NoticesModule,
+    DashboardModule,
     SchedulerModule,
   ],
   controllers: [HealthController],

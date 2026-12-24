@@ -15,3 +15,5 @@ export * from "./attendance/index.js";
 export * from "./fees/index.js";
 export * from "./exams/index.js";
 export * from "./notices/index.js";
+export * from "./dashboard/index.js";
+export * from "./audit/index.js";

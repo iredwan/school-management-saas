@@ -80,6 +80,14 @@
     "./notices": {
       "types": "./dist/notices/index.d.ts",
       "import": "./dist/notices/index.js"
+    },
+    "./dashboard": {
+      "types": "./dist/dashboard/index.d.ts",
+      "import": "./dist/dashboard/index.js"
+    },
+    "./audit": {
+      "types": "./dist/audit/index.d.ts",
+      "import": "./dist/audit/index.js"
     }
   },
   "scripts": {

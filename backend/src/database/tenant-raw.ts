@@ -256,3 +256,16 @@ export async function nextNumber(
     SELECT app.next_number(${schoolId}::uuid, ${key}::text, ${scope}::text) AS value`;
   return Number(rows[0]?.value ?? 0);
 }
+
+/**
+ * Total outstanding dues across the caller's tenant (P12-03 dashboard card).
+ * Reads the `invoice_balances` view (security_invoker → RLS applies) inside a
+ * tenant transaction; returns a decimal string (money never as a float).
+ */
+export async function outstandingDuesTotal(
+  tx: Pick<PrismaClient, "$queryRaw">,
+): Promise<string> {
+  const rows = await tx.$queryRaw<Array<{ total: string }>>`
+    SELECT COALESCE(SUM(outstanding), 0)::text AS total FROM invoice_balances`;
+  return rows[0]?.total ?? "0";
+}
