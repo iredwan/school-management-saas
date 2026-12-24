@@ -12,6 +12,7 @@ import {
   Res,
 } from "@nestjs/common";
 import {
+  ActiveSchoolSchema,
   ChangePasswordSchema,
   ForgotPasswordSchema,
   LoginSchema,
@@ -20,6 +21,7 @@ import {
   ResetPasswordSchema,
   VerifyEmailSchema,
   type AuthMe,
+  type ActiveSchoolInput,
   type AuthStatus,
   type ChangePasswordInput,
   type CsrfToken,
@@ -37,6 +39,7 @@ import { APP_CONFIG, type AppConfig } from "../../config/env.schema.js";
 import { AllowUnverified } from "../../common/decorators/allow-unverified.decorator.js";
 import { Authenticated } from "../../common/decorators/authenticated.decorator.js";
 import { Public } from "../../common/decorators/public.decorator.js";
+import { SkipTenant } from "../../common/decorators/skip-tenant.decorator.js";
 import { AppError } from "../../common/errors/app-error.js";
 import { RateLimit } from "../../common/throttle/throttle.config.js";
 import { AuthService } from "./auth.service.js";
@@ -132,6 +135,7 @@ export class AuthController {
   /** Revokes the current session server-side (P3-09). */
   @Authenticated()
   @AllowUnverified()
+  @SkipTenant()
   @Post("logout")
   @HttpCode(200)
   async logout(
@@ -148,6 +152,7 @@ export class AuthController {
   /** Current user, memberships, active school and permissions (P3-09). */
   @Authenticated()
   @AllowUnverified()
+  @SkipTenant()
   @Get("me")
   getMe(@Req() req: Request): Promise<AuthMe> {
     const auth = (req as AuthenticatedRequest).auth;
@@ -228,6 +233,7 @@ export class AuthController {
   /** Lists the current user's active sessions (P3-12). */
   @Authenticated()
   @AllowUnverified()
+  @SkipTenant()
   @Get("sessions")
   async listSessions(@Req() req: Request): Promise<{ items: SessionInfo[] }> {
     const auth = (req as AuthenticatedRequest).auth;
@@ -239,6 +245,7 @@ export class AuthController {
   /** Revokes all of the current user's other sessions (P3-12). */
   @Authenticated()
   @AllowUnverified()
+  @SkipTenant()
   @Delete("sessions")
   async revokeOtherSessions(@Req() req: Request): Promise<RevokeOthersResult> {
     const auth = (req as AuthenticatedRequest).auth;
@@ -249,6 +256,7 @@ export class AuthController {
   /** Revokes one own session (404 for unknown/foreign ids; P3-12). */
   @Authenticated()
   @AllowUnverified()
+  @SkipTenant()
   @Delete("sessions/:id")
   async revokeSession(
     @Param("id") sessionId: string,
@@ -264,8 +272,30 @@ export class AuthController {
     return result;
   }
 
+  /**
+   * Switches the active school of the current session (P5-02, US-006). The
+   * school id is verified against the user's memberships — never trusted.
+   */
+  @Authenticated()
+  @SkipTenant()
+  @Post("active-school")
+  @HttpCode(200)
+  async setActiveSchool(
+    @Body({ schema: ActiveSchoolSchema }) body: ActiveSchoolInput,
+    @Req() req: Request,
+  ): Promise<AuthMe> {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+    return this.auth.setActiveSchool(
+      auth.user.id,
+      auth.session.id,
+      body.schoolId,
+    );
+  }
+
   /** Changes the password (current password required; other sessions revoked; P3-12). */
   @Authenticated()
+  @SkipTenant()
   @Post("password")
   @HttpCode(200)
   changePassword(

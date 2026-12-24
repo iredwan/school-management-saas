@@ -16,6 +16,10 @@ import { PermissionGuard } from "./modules/auth/guards/permission.guard.js";
 import { SessionGuard } from "./modules/auth/guards/session.guard.js";
 import { VerifiedEmailGuard } from "./modules/auth/guards/verified-email.guard.js";
 import { MailModule } from "./modules/mail/mail.module.js";
+import { SchoolsModule } from "./modules/schools/schools.module.js";
+import { MembershipsModule } from "./modules/memberships/memberships.module.js";
+import { InvitationsModule } from "./modules/memberships/invitations.module.js";
+import { TenantGuard } from "./modules/memberships/tenant.guard.js";
 import { SchedulerModule } from "./scheduler/scheduler.module.js";
 
 @Module({
@@ -29,15 +33,19 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     AuditModule,
     MailModule,
     AuthModule,
+    SchoolsModule,
+    MembershipsModule,
+    InvitationsModule,
     SchedulerModule,
   ],
   controllers: [HealthController],
   providers: [
     HealthService,
-    // Pipeline order (TRD §3.3): session -> CSRF -> verified email ->
-    // permission -> throttler.
+    // Pipeline order (TRD §3.3): session -> CSRF -> tenant -> verified email
+    // -> permission -> throttler.
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: VerifiedEmailGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },

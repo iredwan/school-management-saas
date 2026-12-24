@@ -167,6 +167,14 @@ export class SessionService {
     return this.repo.updateSession(sessionId, { reauthAt: at });
   }
 
+  /** Switches the active school of a session (P5-02, `POST /auth/active-school`). */
+  async setActiveSchool(
+    sessionId: string,
+    activeSchoolId: string,
+  ): Promise<AuthSession> {
+    return this.repo.updateSession(sessionId, { activeSchoolId });
+  }
+
   listActiveSessions(userId: string): Promise<AuthSession[]> {
     return this.repo.listActiveSessions(userId, new Date());
   }

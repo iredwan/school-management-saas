@@ -18,6 +18,7 @@ import { AllowUnverified } from "../../../common/decorators/allow-unverified.dec
 import { Authenticated } from "../../../common/decorators/authenticated.decorator.js";
 import { Public } from "../../../common/decorators/public.decorator.js";
 import { RequirePermission } from "../../../common/decorators/require-permission.decorator.js";
+import { SkipTenant } from "../../../common/decorators/skip-tenant.decorator.js";
 import { requestIdMiddleware } from "../../../common/http/request-id.js";
 import {
   PRISMA_CLIENT_OPTIONS,
@@ -89,12 +90,14 @@ class GuardProbeController {
   }
 
   @Authenticated()
+  @SkipTenant()
   @Get("session")
   session(@CurrentUser() user: CurrentUserData): { userId?: string } {
     return { userId: user.userId };
   }
 
   @Authenticated()
+  @SkipTenant()
   @Post("verified")
   @HttpCode(200)
   verified(): { ok: true } {
@@ -103,6 +106,7 @@ class GuardProbeController {
 
   @Authenticated()
   @AllowUnverified()
+  @SkipTenant()
   @Post("unverified-ok")
   @HttpCode(200)
   unverifiedOk(): { ok: true } {

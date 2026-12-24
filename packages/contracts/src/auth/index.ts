@@ -145,6 +145,12 @@ export const SessionListSchema = z.strictObject({
 });
 export type SessionList = z.infer<typeof SessionListSchema>;
 
+/** `POST /auth/active-school` body (P5-02): the school to activate. */
+export const ActiveSchoolSchema = z.strictObject({
+  schoolId: z.string().uuid(),
+});
+export type ActiveSchoolInput = z.infer<typeof ActiveSchoolSchema>;
+
 export const RevokeOthersResultSchema = z.strictObject({
   revoked: z.number().int().min(0),
 });

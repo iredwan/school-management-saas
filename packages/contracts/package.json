@@ -32,6 +32,14 @@
     "./auth": {
       "types": "./dist/auth/index.d.ts",
       "import": "./dist/auth/index.js"
+    },
+    "./schools": {
+      "types": "./dist/schools/index.d.ts",
+      "import": "./dist/schools/index.js"
+    },
+    "./users": {
+      "types": "./dist/users/index.d.ts",
+      "import": "./dist/users/index.js"
     }
   },
   "scripts": {

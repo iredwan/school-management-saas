@@ -249,6 +249,57 @@ export class AuthService {
     };
   }
 
+  /**
+   * `POST /auth/active-school` (P5-02, US-006): switches the session's active
+   * school after verifying an ACTIVE membership and an active school. A
+   * foreign/unknown school id returns 404 (no existence hint, S-03).
+   */
+  async setActiveSchool(
+    userId: string,
+    sessionId: string,
+    schoolId: string,
+  ): Promise<AuthMe> {
+    const found = await this.db.tenantTransaction(
+      { userId, schoolId },
+      async (tx) => {
+        const membership = await tx.schoolMembership.findUnique({
+          where: { schoolId_userId: { schoolId, userId } },
+        });
+        const school = await tx.school.findUnique({ where: { id: schoolId } });
+        return { membership, school };
+      },
+    );
+    if (found.membership === null || found.school === null) {
+      throw new AppError("NOT_FOUND");
+    }
+    if (
+      found.school.status === "suspended" ||
+      found.school.status === "archived"
+    ) {
+      await this.sessions.revokeAllForUser(userId, "school_suspended");
+      throw new AppError(
+        "FORBIDDEN",
+        "This school is suspended. Contact your platform administrator.",
+      );
+    }
+    if (found.membership.status !== "active") {
+      throw new AppError(
+        "FORBIDDEN",
+        "Your access to this school is not active. Contact your school admin.",
+      );
+    }
+    await this.sessions.setActiveSchool(sessionId, schoolId);
+    await this.recordAudit({
+      action: "auth.active_school_changed",
+      schoolId,
+      actorUserId: userId,
+      actorRole: found.membership.role,
+      targetType: "school",
+      targetId: schoolId,
+    });
+    return this.buildAuthMe(userId, schoolId);
+  }
+
   /** Picks the only active membership's school, otherwise null. */
   private async chooseActiveSchool(userId: string): Promise<string | null> {
     const memberships = await this.db.tenantTransaction({ userId }, (tx) =>

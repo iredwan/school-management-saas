@@ -5,5 +5,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["test/**/*.spec.ts", "src/**/*.integration.spec.ts"],
+    // P5-06: suites share one database (session counts, rate-limit counters and
+    // registration timing assertions are database-global), so the files run
+    // sequentially — parallel files made the P3 guard/register assertions
+    // flaky once more suites were added.
+    fileParallelism: false,
   },
 });

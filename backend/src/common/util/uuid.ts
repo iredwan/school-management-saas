@@ -23,3 +23,12 @@ export function uuidv7(nowMs: number = Date.now()): string {
   const hex = bytes.toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True for a canonical UUID string (any version). Guards path params so a
+ * malformed id yields 404 instead of a database cast error (S-15). */
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
