@@ -76,6 +76,10 @@
     "./exams": {
       "types": "./dist/exams/index.d.ts",
       "import": "./dist/exams/index.js"
+    },
+    "./notices": {
+      "types": "./dist/notices/index.d.ts",
+      "import": "./dist/notices/index.js"
     }
   },
   "scripts": {
