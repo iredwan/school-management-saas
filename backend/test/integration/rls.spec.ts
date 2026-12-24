@@ -110,6 +110,8 @@ async function countRows(
 const TENANT_TABLES = [
   { table: "academic_years", col: "school_id" },
   { table: "admission_applications", col: "school_id" },
+  { table: "attendance_records", col: "school_id" },
+  { table: "attendance_sessions", col: "school_id" },
   { table: "audit_logs", col: "school_id" },
   { table: "class_subjects", col: "school_id" },
   { table: "classes", col: "school_id" },
@@ -423,6 +425,34 @@ beforeAll(async () => {
        VALUES ($1, $2, $3, $4, 'promoted')`,
       [seed.schoolId, runRow[0].id, studentRow[0].id, enrollmentRow[0].id],
     );
+
+    // P9-01: one attendance session and record per school (05_Schema §3.6).
+    const attendanceSessionRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO attendance_sessions
+         (school_id, academic_year_id, class_id, section_id, session_date, taken_by)
+       VALUES ($1, $2, $3, $4, '2026-06-01', $5) RETURNING id`,
+      [
+        seed.schoolId,
+        yearRow[0].id,
+        classRow[0].id,
+        sectionRow[0].id,
+        seed.userId,
+      ],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO attendance_records
+         (school_id, session_id, student_id, enrollment_id, status, marked_by)
+       VALUES ($1, $2, $3, $4, 'present', $5)`,
+      [
+        seed.schoolId,
+        attendanceSessionRow[0].id,
+        studentRow[0].id,
+        enrollmentRow[0].id,
+        seed.userId,
+      ],
+    );
   }
 
   await ownerQ(
@@ -530,6 +560,8 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "admission_applications",
       "promotion_runs",
       "promotion_run_items",
+      "attendance_sessions",
+      "attendance_records",
     ]) {
       expect(byTable.get(table), table).toEqual([
         "platform_read:SELECT",

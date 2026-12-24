@@ -83,6 +83,19 @@ enum promotion_outcome {
   error
 }
 
+enum attendance_session_status {
+  draft
+  finalized
+  cancelled
+}
+
+enum attendance_status {
+  present
+  absent
+  late
+  excused
+}
+
 enum export_status {
   processing
   ready
@@ -143,6 +156,9 @@ model User {
   reviewedAdmissions      AdmissionApplication[] @relation("AdmissionReviewedBy")
   createdAdmissions       AdmissionApplication[] @relation("AdmissionCreatedBy")
   promotionRuns           PromotionRun[]
+  attendanceSessionsTaken AttendanceSession[] @relation("AttendanceTakenBy")
+  attendanceSessionsFinalized AttendanceSession[] @relation("AttendanceFinalizedBy")
+  attendanceRecordsMarked AttendanceRecord[] @relation("AttendanceMarkedBy")
 
   @@map("users")
 }
@@ -312,6 +328,8 @@ model School {
   admissionApplications AdmissionApplication[]
   promotionRuns   PromotionRun[]
   promotionRunItems PromotionRunItem[]
+  attendanceSessions AttendanceSession[]
+  attendanceRecords AttendanceRecord[]
 
   @@index([status, createdAt(sort: Desc)])
   @@map("schools")
@@ -543,6 +561,7 @@ model AcademicYear {
   admissionApplications AdmissionApplication[]
   promotionRunsFrom  PromotionRun[] @relation("PromotionFromYear")
   promotionRunsTo    PromotionRun[] @relation("PromotionToYear")
+  attendanceSessions AttendanceSession[]
 
   @@unique([schoolId, name])
   @@unique([schoolId, id])
@@ -567,6 +586,7 @@ model Class {
   admissionApplications AdmissionApplication[]
   promotionRunsFrom PromotionRun[] @relation("PromotionFromClass")
   promotionRunsTo   PromotionRun[] @relation("PromotionToClass")
+  attendanceSessions AttendanceSession[]
 
   @@unique([schoolId, code])
   @@unique([schoolId, name])
@@ -591,6 +611,7 @@ model Section {
   admissionApplications AdmissionApplication[]
   promotionRunsFrom PromotionRun[] @relation("PromotionFromSection")
   promotionRunsTo   PromotionRun[] @relation("PromotionToSection")
+  attendanceSessions AttendanceSession[]
 
   @@unique([schoolId, classId, name])
   @@unique([schoolId, id])
@@ -610,6 +631,7 @@ model Subject {
 
   classSubjects ClassSubject[]
   assignments   TeacherAssignment[]
+  attendanceSessions AttendanceSession[]
 
   @@unique([schoolId, code])
   @@unique([schoolId, id])
@@ -661,6 +683,7 @@ model Student {
   enrollments  StudentEnrollment[]
   applications AdmissionApplication[]
   promotionRunItems PromotionRunItem[]
+  attendanceRecords AttendanceRecord[]
 
   @@unique([schoolId, studentCode])
   @@unique([schoolId, id])
@@ -730,6 +753,7 @@ model StudentEnrollment {
 
   promotionRunItemsFrom PromotionRunItem[] @relation("PromotionFromEnrollment")
   promotionRunItemsTo   PromotionRunItem[] @relation("PromotionToEnrollment")
+  attendanceRecords     AttendanceRecord[]
 
   @@unique([schoolId, id])
   @@index([schoolId, academicYearId, classId, sectionId, status])
@@ -877,4 +901,68 @@ model PromotionRunItem {
 
   @@unique([runId, studentId])
   @@map("promotion_run_items")
+}
+
+// ---------------------------------------------------------------------------
+// Attendance (05_Schema.md 3.6) - created by P9-01.
+// Tenant tables: RLS (enabled + forced) + composite tenant FKs. The session
+// uniqueness uses NULLS NOT DISTINCT so "no subject" / "no period" are also
+// unique — it lives in raw SQL because Prisma cannot express it.
+// ---------------------------------------------------------------------------
+
+model AttendanceSession {
+  id             String                    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String                    @db.Uuid @map("school_id")
+  school         School                    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  academicYearId String                    @db.Uuid @map("academic_year_id")
+  academicYear   AcademicYear              @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+  classId        String                    @db.Uuid @map("class_id")
+  class          Class                     @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+  sectionId      String                    @db.Uuid @map("section_id")
+  section        Section                   @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Restrict)
+  subjectId      String?                   @db.Uuid @map("subject_id")
+  subject        Subject?                  @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
+  periodNo       Int?                      @db.SmallInt @map("period_no")
+  sessionDate    DateTime                  @db.Date @map("session_date")
+  status         attendance_session_status @default(draft)
+  takenById      String                    @db.Uuid @map("taken_by")
+  takenBy        User                      @relation("AttendanceTakenBy", fields: [takenById], references: [id], onDelete: Restrict)
+  finalizedAt    DateTime?                 @db.Timestamptz(6) @map("finalized_at")
+  finalizedById  String?                   @db.Uuid @map("finalized_by")
+  finalizedBy    User?                     @relation("AttendanceFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
+  reopenedReason String?                   @map("reopened_reason")
+  version        Int                       @default(1)
+  createdAt      DateTime                  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt      DateTime                  @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  records AttendanceRecord[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, sessionDate(sort: Desc), classId])
+  @@index([schoolId, sectionId, sessionDate])
+  @@map("attendance_sessions")
+}
+
+model AttendanceRecord {
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String          @db.Uuid @map("school_id")
+  school       School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sessionId    String          @db.Uuid @map("session_id")
+  session      AttendanceSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Restrict)
+  studentId    String          @db.Uuid @map("student_id")
+  student      Student         @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  enrollmentId String          @db.Uuid @map("enrollment_id")
+  enrollment   StudentEnrollment @relation(fields: [schoolId, enrollmentId], references: [schoolId, id], onDelete: Restrict)
+  status       attendance_status
+  note         String?
+  markedById   String          @db.Uuid @map("marked_by")
+  markedBy     User            @relation("AttendanceMarkedBy", fields: [markedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt    DateTime        @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sessionId, studentId])
+  @@index([schoolId, studentId, sessionId])
+  @@index([schoolId, sessionId, status])
+  @@map("attendance_records")
 }

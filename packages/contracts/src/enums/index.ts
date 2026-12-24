@@ -79,6 +79,26 @@ export const promotionOutcomeValues = [
 export type PromotionOutcome = (typeof promotionOutcomeValues)[number];
 export const promotionOutcomeSchema = z.enum(promotionOutcomeValues);
 
+export const attendanceSessionStatusValues = [
+  "draft",
+  "finalized",
+  "cancelled",
+] as const;
+export type AttendanceSessionStatus =
+  (typeof attendanceSessionStatusValues)[number];
+export const attendanceSessionStatusSchema = z.enum(
+  attendanceSessionStatusValues,
+);
+
+export const attendanceStatusValues = [
+  "present",
+  "absent",
+  "late",
+  "excused",
+] as const;
+export type AttendanceStatus = (typeof attendanceStatusValues)[number];
+export const attendanceStatusSchema = z.enum(attendanceStatusValues);
+
 export const exportStatusValues = [
   "processing",
   "ready",
@@ -121,6 +141,8 @@ export const dbEnumValues = {
   enrollment_status: enrollmentStatusValues,
   admission_status: admissionStatusValues,
   promotion_outcome: promotionOutcomeValues,
+  attendance_session_status: attendanceSessionStatusValues,
+  attendance_status: attendanceStatusValues,
   export_status: exportStatusValues,
   file_status: fileStatusValues,
   file_kind: fileKindValues,
