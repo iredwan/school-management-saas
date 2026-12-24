@@ -80,6 +80,7 @@ const emptySummary: SeedSummary = {
   teacherAssignmentsCreated: 0,
   invoicesCreated: 0,
   paymentsCreated: 0,
+  gradingScalesCreated: 0,
 };
 
 beforeAll(async () => {
@@ -116,6 +117,8 @@ describe("P1-10: seedDatabase (sms_app with forced RLS)", () => {
       // P10: one sample invoice and one sample payment per school.
       invoicesCreated: 2,
       paymentsCreated: 2,
+      // P11-01: default grading scale per school (P3-07 deferral resolved).
+      gradingScalesCreated: 2,
     });
   });
 

@@ -115,10 +115,16 @@ const TENANT_TABLES = [
   { table: "audit_logs", col: "school_id" },
   { table: "class_subjects", col: "school_id" },
   { table: "classes", col: "school_id" },
+  { table: "exam_marks", col: "school_id" },
+  { table: "exam_results", col: "school_id" },
+  { table: "exam_subjects", col: "school_id" },
+  { table: "exams", col: "school_id" },
   { table: "fee_structures", col: "school_id" },
   { table: "fee_types", col: "school_id" },
   { table: "file_asset_variants", col: "school_id" },
   { table: "file_assets", col: "school_id" },
+  { table: "grading_scale_bands", col: "school_id" },
+  { table: "grading_scales", col: "school_id" },
   { table: "guardians", col: "school_id" },
   { table: "idempotency_keys", col: "school_id" },
   { table: "number_sequences", col: "school_id" },
@@ -127,6 +133,7 @@ const TENANT_TABLES = [
   { table: "promotion_run_items", col: "school_id" },
   { table: "promotion_runs", col: "school_id" },
   { table: "report_exports", col: "school_id" },
+  { table: "result_corrections", col: "school_id" },
   { table: "school_memberships", col: "school_id" },
   { table: "school_settings", col: "school_id" },
   { table: "schools", col: "id" },
@@ -504,6 +511,70 @@ beforeAll(async () => {
        VALUES ($1, $2, $3, 500, $4)`,
       [seed.schoolId, paymentRow[0].id, invoiceRow[0].id, seed.userId],
     );
+
+    // P11-01: one grading scale + band, exam, exam subject, mark, result and
+    // correction per school (05_Schema §3.8).
+    const scaleRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO grading_scales (school_id, name, is_default)
+       VALUES ($1, 'RLS Scale', true) RETURNING id`,
+      [seed.schoolId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO grading_scale_bands
+         (school_id, scale_id, min_percent, max_percent, grade_label, grade_point, is_pass)
+       VALUES ($1, $2, 0, 100, 'A+', 5.00, true)`,
+      [seed.schoolId, scaleRow[0].id],
+    );
+    const examRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO exams
+         (school_id, academic_year_id, class_id, name, grading_scale_id, starts_on, ends_on)
+       VALUES ($1, $2, $3, 'RLS Exam', $4, '2026-06-01', '2026-06-10') RETURNING id`,
+      [seed.schoolId, yearRow[0].id, classRow[0].id, scaleRow[0].id],
+    );
+    const examSubjectRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO exam_subjects (school_id, exam_id, subject_id, max_marks, pass_marks)
+       VALUES ($1, $2, $3, 100, 33) RETURNING id`,
+      [seed.schoolId, examRow[0].id, subjectRow[0].id],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO exam_marks
+         (school_id, exam_subject_id, student_id, enrollment_id, status, marks_obtained, entered_by)
+       VALUES ($1, $2, $3, $4, 'present', 75, $5)`,
+      [
+        seed.schoolId,
+        examSubjectRow[0].id,
+        studentRow[0].id,
+        enrollmentRow[0].id,
+        seed.userId,
+      ],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO exam_results
+         (school_id, exam_id, student_id, enrollment_id, total_marks, percentage,
+          grade_label, grade_point, is_pass, rank, scale_snapshot)
+       VALUES ($1, $2, $3, $4, 75, 75.00, 'A', 4.00, true, 1, '[]'::jsonb)`,
+      [seed.schoolId, examRow[0].id, studentRow[0].id, enrollmentRow[0].id],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO result_corrections
+         (school_id, exam_id, student_id, exam_subject_id, old_status, new_status,
+          old_marks, new_marks, reason, corrected_by)
+       VALUES ($1, $2, $3, $4, 'present', 'present', 70, 75, 'Recheck after review', $5)`,
+      [
+        seed.schoolId,
+        examRow[0].id,
+        studentRow[0].id,
+        examSubjectRow[0].id,
+        seed.userId,
+      ],
+    );
   }
 
   await ownerQ(
@@ -622,6 +693,13 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "student_invoices",
       "payments",
       "payment_allocations",
+      "grading_scales",
+      "grading_scale_bands",
+      "exams",
+      "exam_subjects",
+      "exam_marks",
+      "exam_results",
+      "result_corrections",
     ]) {
       expect(byTable.get(table), table).toEqual([
         "platform_read:SELECT",

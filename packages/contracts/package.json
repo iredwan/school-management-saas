@@ -72,6 +72,10 @@
     "./fees": {
       "types": "./dist/fees/index.d.ts",
       "import": "./dist/fees/index.js"
+    },
+    "./exams": {
+      "types": "./dist/exams/index.d.ts",
+      "import": "./dist/exams/index.js"
     }
   },
   "scripts": {

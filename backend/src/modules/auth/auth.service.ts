@@ -27,6 +27,7 @@ import {
   type GoogleOidcClient,
 } from "./google/google-oidc.client.js";
 import { MailService } from "../mail/mail.service.js";
+import { createDefaultGradingScale } from "../exams/default-grading-scale.js";
 import type { MailLocale } from "../mail/mail.templates.js";
 import type { Role } from "@sms/contracts";
 import { Prisma, type User } from "../../generated/prisma/client.js";
@@ -123,9 +124,9 @@ export class AuthService {
    * generic response (and an explanatory email with a reset link instead of
    * an OTP). Returns 201 `{status: "verification_sent"}` either way.
    *
-   * Note (P3-07 Decisions log): the default grading scale is deferred to
-   * P11-01 — `school_settings.default_grading_scale_id` stays NULL until the
-   * grading tables exist.
+   * P11-01 resolves the P3-07 deferral: the same transaction creates the
+   * school's default grading scale + bands and points
+   * `school_settings.default_grading_scale_id` at it.
    */
   async register(input: RegisterInput, meta: ClientMeta): Promise<AuthStatus> {
     void meta;
@@ -164,7 +165,10 @@ export class AuthService {
             createdById: userId,
           },
         });
-        await tx.schoolSetting.create({ data: { schoolId } });
+        const gradingScaleId = await createDefaultGradingScale(tx, schoolId);
+        await tx.schoolSetting.create({
+          data: { schoolId, defaultGradingScaleId: gradingScaleId },
+        });
         await tx.schoolMembership.create({
           data: { schoolId, userId, role: "school_admin", status: "active" },
         });

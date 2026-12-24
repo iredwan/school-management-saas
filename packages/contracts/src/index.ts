@@ -13,3 +13,4 @@ export * from "./admissions/index.js";
 export * from "./promotions/index.js";
 export * from "./attendance/index.js";
 export * from "./fees/index.js";
+export * from "./exams/index.js";

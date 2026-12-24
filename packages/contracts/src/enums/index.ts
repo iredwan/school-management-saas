@@ -130,6 +130,19 @@ export const paymentStatusValues = [
 export type PaymentStatus = (typeof paymentStatusValues)[number];
 export const paymentStatusSchema = z.enum(paymentStatusValues);
 
+export const examStatusValues = [
+  "draft",
+  "marks_entry",
+  "preview",
+  "published",
+] as const;
+export type ExamStatus = (typeof examStatusValues)[number];
+export const examStatusSchema = z.enum(examStatusValues);
+
+export const markStatusValues = ["present", "absent", "withheld"] as const;
+export type MarkStatus = (typeof markStatusValues)[number];
+export const markStatusSchema = z.enum(markStatusValues);
+
 export const exportStatusValues = [
   "processing",
   "ready",
@@ -178,6 +191,8 @@ export const dbEnumValues = {
   invoice_status: invoiceStatusValues,
   payment_method: paymentMethodValues,
   payment_status: paymentStatusValues,
+  exam_status: examStatusValues,
+  mark_status: markStatusValues,
   export_status: exportStatusValues,
   file_status: fileStatusValues,
   file_kind: fileKindValues,

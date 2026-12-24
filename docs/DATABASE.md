@@ -49,7 +49,8 @@ index, RLS policy, function, view) its migration **must** add the object's key t
 | `app.find_invitation(bytea)` EXECUTE revoked from PUBLIC, granted to `sms_app` | migration `20261224010000_find_invitation` (P5-04) | SECURITY DEFINER invitation lookup before tenant context; toggles `platform_mode` transaction-locally and restores it (same pattern as `purge_expired`) |
 | `app.purge_expired()` EXECUTE revoked from PUBLIC, granted to `sms_app` | migrations `20261223120000_purge_expired` + `20261223120100_purge_expired_platform_gate` (P2-13) | invoker-rights; deletes only expired rows (7-day grace on auth tables; expired idempotency keys via the `purge_expired` DELETE policy after toggling `platform_mode` transaction-locally for SELECT visibility) |
 | `REVOKE DELETE, TRUNCATE ON student_invoices, payments, payment_allocations FROM sms_app` | migration `20261224121305_fees_payments` (P10-01) | deferred P1-05 revoke; financial rows are never hard-deleted |
-| Deferred revokes | `exam_results` / `exam_marks` / `result_corrections` → **P11-01** | tables do not exist yet (P1-05 Decisions log) |
+| `REVOKE DELETE, TRUNCATE ON exam_results, exam_marks, result_corrections FROM sms_app` | migration `20261224130520_exams_results` (P11-01) | deferred P1-05 revoke; result rows are never hard-deleted |
+| `app.exam_marks_guard()` EXECUTE revoked from PUBLIC and `sms_app` | migration `20261224130520_exams_results` (P11-01) | trigger function for `exam_marks_max_check` (marks ≤ max; published marks locked unless `app.allow_published_correction = 'on'`) |
 
 Grants are not enumerated in the machine allow-list (they are not catalog objects); the privilege boundary is
 asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
@@ -93,6 +94,7 @@ function:app.next_number(uuid,text,text)
 function:app.apply_tenant_isolation(regclass)
 function:app.purge_expired()
 function:app.find_invitation(bytea)
+function:app.exam_marks_guard()
 
 # partial indexes (P1-03, P1-04)
 index:public.users_platform_role_idx
@@ -151,9 +153,18 @@ check:public.payments.payments_verified_fields_check
 check:public.payments.payments_rejected_reason_check
 check:public.payments.payments_void_reason_check
 check:public.payment_allocations.payment_allocations_amount_check
+# CHECK constraints (P11-01)
+check:public.grading_scale_bands.grading_scale_bands_percent_range_check
+check:public.exams.exams_date_range_check
+check:public.exam_subjects.exam_subjects_max_marks_positive_check
+check:public.exam_subjects.exam_subjects_pass_marks_range_check
+check:public.exam_marks.exam_marks_marks_obtained_non_negative_check
+check:public.exam_marks.exam_marks_present_requires_marks_check
+check:public.result_corrections.result_corrections_reason_length_check
 
-# EXCLUDE constraints (P7-01)
+# EXCLUDE constraints (P7-01, P11-01)
 exclusion:public.academic_years.academic_years_no_overlap
+exclusion:public.grading_scale_bands.grading_scale_bands_no_overlap
 
 # trigram / expression / partial indexes (P8-01)
 index:public.students_full_name_trgm_idx
@@ -177,6 +188,8 @@ index:public.student_invoices_generated_unique_key
 index:public.payment_allocations_active_unique_key
 index:public.payment_allocations_invoice_active_idx
 index:public.payments_reference_idx
+# exams & results (P11-01)
+index:public.grading_scales_one_default_key
 
 # updated_at triggers (P1-03)
 trigger:public.users.users_set_updated_at
@@ -226,6 +239,15 @@ trigger:public.fee_structures.fee_structures_set_updated_at
 trigger:public.student_invoices.student_invoices_set_updated_at
 trigger:public.payments.payments_set_updated_at
 trigger:public.payment_allocations.payment_allocations_set_updated_at
+# updated_at + marks-guard triggers (P11-01)
+trigger:public.grading_scales.grading_scales_set_updated_at
+trigger:public.grading_scale_bands.grading_scale_bands_set_updated_at
+trigger:public.exams.exams_set_updated_at
+trigger:public.exam_subjects.exam_subjects_set_updated_at
+trigger:public.exam_marks.exam_marks_set_updated_at
+trigger:public.exam_results.exam_results_set_updated_at
+trigger:public.result_corrections.result_corrections_set_updated_at
+trigger:public.exam_marks.exam_marks_max_check
 
 # RLS flags: RLS enabled + forced (P1-07)
 rls:public.school_settings
@@ -259,6 +281,13 @@ rls:public.fee_structures
 rls:public.student_invoices
 rls:public.payments
 rls:public.payment_allocations
+rls:public.grading_scales
+rls:public.grading_scale_bands
+rls:public.exams
+rls:public.exam_subjects
+rls:public.exam_marks
+rls:public.exam_results
+rls:public.result_corrections
 
 # RLS policies — standard §2.2 set (P1-07)
 policy:public.school_settings.tenant_isolation
@@ -318,6 +347,20 @@ policy:public.payments.tenant_isolation
 policy:public.payments.platform_read
 policy:public.payment_allocations.tenant_isolation
 policy:public.payment_allocations.platform_read
+policy:public.grading_scales.tenant_isolation
+policy:public.grading_scales.platform_read
+policy:public.grading_scale_bands.tenant_isolation
+policy:public.grading_scale_bands.platform_read
+policy:public.exams.tenant_isolation
+policy:public.exams.platform_read
+policy:public.exam_subjects.tenant_isolation
+policy:public.exam_subjects.platform_read
+policy:public.exam_marks.tenant_isolation
+policy:public.exam_marks.platform_read
+policy:public.exam_results.tenant_isolation
+policy:public.exam_results.platform_read
+policy:public.result_corrections.tenant_isolation
+policy:public.result_corrections.platform_read
 # RLS policies — special §2.3 sets (P1-07)
 policy:public.schools.tenant_isolation
 policy:public.schools.tenant_insert

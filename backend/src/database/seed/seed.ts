@@ -1,6 +1,7 @@
 import type { Prisma, role_key } from "../../generated/prisma/client.js";
 import type { PrismaService } from "../prisma.service.js";
 import { setTenantContext } from "../tenant-raw.js";
+import { createDefaultGradingScale } from "../../modules/exams/default-grading-scale.js";
 import {
   SEED_DATA,
   type SeedAcademicStructure,
@@ -42,6 +43,7 @@ export interface SeedSummary {
   readonly teacherAssignmentsCreated: number;
   readonly invoicesCreated: number;
   readonly paymentsCreated: number;
+  readonly gradingScalesCreated: number;
 }
 
 /** 05_Schema §9: 30 deterministic students per tenant. */
@@ -81,6 +83,7 @@ export async function seedDatabase(
     teacherAssignmentsCreated: 0,
     invoicesCreated: 0,
     paymentsCreated: 0,
+    gradingScalesCreated: 0,
   };
 
   // P7: the §9 academic structure per tenant — current academic year,
@@ -476,8 +479,18 @@ export async function seedDatabase(
             schoolId: created.id,
             userId: creatorId,
           });
-          await tx.schoolSetting.create({ data: { schoolId: created.id } });
+          const gradingScaleId = await createDefaultGradingScale(
+            tx,
+            created.id,
+          );
+          await tx.schoolSetting.create({
+            data: {
+              schoolId: created.id,
+              defaultGradingScaleId: gradingScaleId,
+            },
+          });
           counts.settingsCreated += 1;
+          counts.gradingScalesCreated += 1;
 
           for (const member of members) {
             await tx.schoolMembership.create({
@@ -511,8 +524,28 @@ export async function seedDatabase(
           where: { schoolId: existing.id },
         });
         if (!setting) {
-          await tx.schoolSetting.create({ data: { schoolId: existing.id } });
+          const gradingScaleId = await createDefaultGradingScale(
+            tx,
+            existing.id,
+          );
+          await tx.schoolSetting.create({
+            data: {
+              schoolId: existing.id,
+              defaultGradingScaleId: gradingScaleId,
+            },
+          });
           counts.settingsCreated += 1;
+          counts.gradingScalesCreated += 1;
+        } else if (setting.defaultGradingScaleId === null) {
+          const gradingScaleId = await createDefaultGradingScale(
+            tx,
+            existing.id,
+          );
+          await tx.schoolSetting.update({
+            where: { schoolId: existing.id },
+            data: { defaultGradingScaleId: gradingScaleId },
+          });
+          counts.gradingScalesCreated += 1;
         }
         for (const member of members) {
           const membership = await tx.schoolMembership.findUnique({
