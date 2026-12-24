@@ -70,6 +70,11 @@ export const AcademicYearSchema = z.strictObject({
   endsOn: z.string(),
   status: academicYearStatusSchema,
   isCurrent: z.boolean(),
+  /**
+   * True when a hard delete would be refused (the current year, or any row
+   * some record still points at). The UI hides Delete and explains why.
+   */
+  isReferenced: z.boolean(),
 });
 export type AcademicYear = z.infer<typeof AcademicYearSchema>;
 
@@ -132,6 +137,8 @@ export const ClassSchema = z.strictObject({
   code: z.string(),
   sortOrder: z.number().int(),
   isActive: z.boolean(),
+  /** True while sections or subject links exist — deactivate instead. */
+  isReferenced: z.boolean(),
 });
 export type Class = z.infer<typeof ClassSchema>;
 
@@ -199,6 +206,8 @@ export const SectionSchema = z.strictObject({
   name: z.string(),
   capacity: z.number().int().nullable(),
   isActive: z.boolean(),
+  /** True while any record (enrollment, attendance…) points at the section. */
+  isReferenced: z.boolean(),
 });
 export type Section = z.infer<typeof SectionSchema>;
 
@@ -253,6 +262,8 @@ export const SubjectSchema = z.strictObject({
   name: z.string(),
   code: z.string(),
   isActive: z.boolean(),
+  /** True while the subject is linked to a class — deactivate instead. */
+  isReferenced: z.boolean(),
 });
 export type Subject = z.infer<typeof SubjectSchema>;
 
