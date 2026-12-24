@@ -90,6 +90,23 @@ enum export_status {
   expired
 }
 
+enum file_status {
+  pending
+  processing
+  ready
+  rejected
+  quarantined
+}
+
+enum file_kind {
+  profile_photo
+  admission_document
+  teacher_document
+  notice_attachment
+  result_attachment
+  other
+}
+
 // ---------------------------------------------------------------------------
 // Global auth & identity tables (05_Schema.md 3.1) - no school_id, no RLS.
 // Reachable only through the future AuthModule repositories.
@@ -121,6 +138,7 @@ model User {
   auditLogs               AuditLog[]          @relation("AuditLogActor")
   idempotencyKeys         IdempotencyKey[]
   reportExports           ReportExport[]
+  uploadedFiles           FileAsset[]        @relation("FileUploadedBy")
 
   @@map("users")
 }
@@ -274,6 +292,8 @@ model School {
   auditLogs       AuditLog[]
   idempotencyKeys IdempotencyKey[]
   reportExports   ReportExport[]
+  fileAssets      FileAsset[]
+  fileAssetVariants FileAssetVariant[]
 
   @@index([status, createdAt(sort: Desc)])
   @@map("schools")
@@ -415,8 +435,8 @@ model ReportExport {
   format      String        @default("csv")
   status      export_status @default(processing)
   rowCount    Int?          @map("row_count")
-  // FK to file_assets(id) (composite with school_id) is added by P6-01.
   fileId      String?       @db.Uuid @map("file_id")
+  file        FileAsset?    @relation(fields: [schoolId, fileId], references: [schoolId, id], onDelete: Restrict)
   completedAt DateTime?     @db.Timestamptz(6) @map("completed_at")
   expiresAt   DateTime?     @db.Timestamptz(6) @map("expires_at")
   createdAt   DateTime      @default(now()) @db.Timestamptz(6) @map("created_at")
@@ -425,4 +445,57 @@ model ReportExport {
   @@unique([schoolId, id])
   @@index([schoolId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("report_exports")
+}
+
+// File assets (05_Schema.md 3.10, ADR-013). Bytes live on the host's private
+// disk under a random storage key; downloads always stream through the API.
+model FileAsset {
+  id               String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId         String       @db.Uuid @map("school_id")
+  school           School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  storageKey       String       @unique @map("storage_key")
+  originalName     String?      @map("original_name")
+  mimeType         String       @map("mime_type")
+  bytes            BigInt
+  width            Int?
+  height           Int?
+  checksumSha256   Bytes        @map("checksum_sha256")
+  kind             file_kind
+  linkedEntityType String?      @map("linked_entity_type")
+  linkedEntityId   String?      @db.Uuid @map("linked_entity_id")
+  status           file_status  @default(pending)
+  uploadedById     String       @db.Uuid @map("uploaded_by")
+  uploadedBy       User         @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  deletedAt        DateTime?    @db.Timestamptz(6) @map("deleted_at")
+  purgeAfter       DateTime?    @db.Timestamptz(6) @map("purge_after")
+  version          Int          @default(1)
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt        DateTime     @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  variants      FileAssetVariant[]
+  reportExports ReportExport[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, checksumSha256])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("file_assets")
+}
+
+model FileAssetVariant {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId   String    @db.Uuid @map("school_id")
+  school     School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  fileId     String    @db.Uuid @map("file_id")
+  file       FileAsset @relation(fields: [schoolId, fileId], references: [schoolId, id], onDelete: Cascade)
+  label      String
+  storageKey String    @unique @map("storage_key")
+  bytes      BigInt
+  width      Int
+  height     Int
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt  DateTime  @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([fileId, label])
+  @@unique([schoolId, id])
+  @@map("file_asset_variants")
 }

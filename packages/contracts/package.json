@@ -40,6 +40,10 @@
     "./users": {
       "types": "./dist/users/index.d.ts",
       "import": "./dist/users/index.js"
+    },
+    "./files": {
+      "types": "./dist/files/index.d.ts",
+      "import": "./dist/files/index.js"
     }
   },
   "scripts": {

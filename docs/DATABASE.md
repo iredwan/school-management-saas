@@ -95,6 +95,9 @@ index:public.users_platform_role_idx
 index:public.auth_sessions_user_active_idx
 index:public.email_verification_otps_user_active_key
 index:public.user_invitations_school_email_pending_key
+# partial indexes (P6-01)
+index:public.file_assets_school_linked_idx
+index:public.file_assets_orphan_idx
 
 # CHECK constraints (P1-03)
 check:public.users.users_email_lower_check
@@ -110,6 +113,13 @@ check:public.user_invitations.user_invitations_email_lower_check
 # CHECK constraints (P1-06)
 check:public.audit_logs.audit_logs_action_format_check
 check:public.audit_logs.audit_logs_summary_object_check
+# CHECK constraints (P6-01)
+check:public.file_assets.file_assets_bytes_positive_check
+check:public.file_assets.file_assets_mime_type_allowlist_check
+check:public.file_assets.file_assets_link_pair_check
+check:public.file_asset_variants.file_asset_variants_label_check
+check:public.file_asset_variants.file_asset_variants_bytes_positive_check
+check:public.file_asset_variants.file_asset_variants_dimensions_positive_check
 
 # updated_at triggers (P1-03)
 trigger:public.users.users_set_updated_at
@@ -131,6 +141,9 @@ trigger:public.number_sequences.number_sequences_set_updated_at
 trigger:public.audit_logs.audit_logs_deny_mutation
 trigger:public.idempotency_keys.idempotency_keys_set_updated_at
 trigger:public.report_exports.report_exports_set_updated_at
+# updated_at triggers (P6-01)
+trigger:public.file_assets.file_assets_set_updated_at
+trigger:public.file_asset_variants.file_asset_variants_set_updated_at
 
 # RLS flags: RLS enabled + forced (P1-07)
 rls:public.school_settings
@@ -141,6 +154,8 @@ rls:public.report_exports
 rls:public.schools
 rls:public.school_memberships
 rls:public.audit_logs
+rls:public.file_assets
+rls:public.file_asset_variants
 
 # RLS policies — standard §2.2 set (P1-07)
 policy:public.school_settings.tenant_isolation
@@ -154,6 +169,10 @@ policy:public.idempotency_keys.platform_read
 policy:public.idempotency_keys.purge_expired
 policy:public.report_exports.tenant_isolation
 policy:public.report_exports.platform_read
+policy:public.file_assets.tenant_isolation
+policy:public.file_assets.platform_read
+policy:public.file_asset_variants.tenant_isolation
+policy:public.file_asset_variants.platform_read
 # RLS policies — special §2.3 sets (P1-07)
 policy:public.schools.tenant_isolation
 policy:public.schools.tenant_insert

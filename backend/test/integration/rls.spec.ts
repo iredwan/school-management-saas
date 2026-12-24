@@ -109,6 +109,8 @@ async function countRows(
 // fails the inventory test instead of being silently skipped.
 const TENANT_TABLES = [
   { table: "audit_logs", col: "school_id" },
+  { table: "file_asset_variants", col: "school_id" },
+  { table: "file_assets", col: "school_id" },
   { table: "idempotency_keys", col: "school_id" },
   { table: "number_sequences", col: "school_id" },
   { table: "report_exports", col: "school_id" },
@@ -256,6 +258,31 @@ beforeAll(async () => {
      VALUES ($1, $2, 'students', '{}'::jsonb)`,
     [fx.schoolB, fx.userB],
   );
+  // P6-01: one file asset + one variant per school (05_Schema §3.10).
+  const fileA = await ownerQ<{ id: string }>(
+    ctxA,
+    `INSERT INTO file_assets (school_id, storage_key, mime_type, bytes, checksum_sha256, kind, uploaded_by)
+     VALUES ($1, $2, 'application/pdf', 1024, $3, 'other', $4) RETURNING id`,
+    [fx.schoolA, `rls-file-a-${runId}`, Buffer.from(`p6-a-${runId}`), fx.userA],
+  );
+  await ownerQ(
+    ctxA,
+    `INSERT INTO file_asset_variants (school_id, file_id, label, storage_key, bytes, width, height)
+     VALUES ($1, $2, '96', $3, 256, 96, 96)`,
+    [fx.schoolA, fileA[0].id, `rls-variant-a-${runId}`],
+  );
+  const fileB = await ownerQ<{ id: string }>(
+    ctxB,
+    `INSERT INTO file_assets (school_id, storage_key, mime_type, bytes, checksum_sha256, kind, uploaded_by)
+     VALUES ($1, $2, 'application/pdf', 1024, $3, 'other', $4) RETURNING id`,
+    [fx.schoolB, `rls-file-b-${runId}`, Buffer.from(`p6-b-${runId}`), fx.userB],
+  );
+  await ownerQ(
+    ctxB,
+    `INSERT INTO file_asset_variants (school_id, file_id, label, storage_key, bytes, width, height)
+     VALUES ($1, $2, '96', $3, 256, 96, 96)`,
+    [fx.schoolB, fileB[0].id, `rls-variant-b-${runId}`],
+  );
   await ownerQ(
     ctxA,
     `INSERT INTO audit_logs (school_id, actor_user_id, action) VALUES ($1, $2, 'student.create')`,
@@ -345,6 +372,8 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "user_invitations",
       "number_sequences",
       "report_exports",
+      "file_assets",
+      "file_asset_variants",
     ]) {
       expect(byTable.get(table), table).toEqual([
         "platform_read:SELECT",
@@ -526,6 +555,16 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
         del: `DELETE FROM report_exports WHERE school_id = $1`,
       },
       {
+        table: "file_assets",
+        update: `UPDATE file_assets SET original_name = 'hijacked' WHERE school_id = $1`,
+        del: `DELETE FROM file_assets WHERE school_id = $1`,
+      },
+      {
+        table: "file_asset_variants",
+        update: `UPDATE file_asset_variants SET bytes = 1 WHERE school_id = $1`,
+        del: `DELETE FROM file_asset_variants WHERE school_id = $1`,
+      },
+      {
         table: "schools",
         update: `UPDATE schools SET name = 'Hijacked School' WHERE id = $1`,
         del: `DELETE FROM schools WHERE id = $1`,
@@ -586,6 +625,17 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
         label: "audit_logs",
         sql: `INSERT INTO audit_logs (school_id, action) VALUES ($1, 'student.create')`,
         values: [fx.schoolB],
+      },
+      {
+        label: "file_assets",
+        sql: `INSERT INTO file_assets (school_id, storage_key, mime_type, bytes, checksum_sha256, kind, uploaded_by)
+              VALUES ($1, $2, 'application/pdf', 10, $3, 'other', $4)`,
+        values: [
+          fx.schoolB,
+          `rls-cross-file-${runId}`,
+          Buffer.from(`p6-cross-${runId}`),
+          fx.userA,
+        ],
       },
     ];
 

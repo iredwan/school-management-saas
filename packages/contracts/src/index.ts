@@ -5,3 +5,4 @@ export * from "./pagination/index.js";
 export * from "./enums/index.js";
 export * from "./schools/index.js";
 export * from "./users/index.js";
+export * from "./files/index.js";

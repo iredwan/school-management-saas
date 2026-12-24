@@ -88,6 +88,27 @@ export const exportStatusValues = [
 export type ExportStatus = (typeof exportStatusValues)[number];
 export const exportStatusSchema = z.enum(exportStatusValues);
 
+export const fileStatusValues = [
+  "pending",
+  "processing",
+  "ready",
+  "rejected",
+  "quarantined",
+] as const;
+export type FileStatus = (typeof fileStatusValues)[number];
+export const fileStatusSchema = z.enum(fileStatusValues);
+
+export const fileKindValues = [
+  "profile_photo",
+  "admission_document",
+  "teacher_document",
+  "notice_attachment",
+  "result_attachment",
+  "other",
+] as const;
+export type FileKind = (typeof fileKindValues)[number];
+export const fileKindSchema = z.enum(fileKindValues);
+
 export const dbEnumValues = {
   school_status: schoolStatusValues,
   user_status: userStatusValues,
@@ -101,6 +122,8 @@ export const dbEnumValues = {
   admission_status: admissionStatusValues,
   promotion_outcome: promotionOutcomeValues,
   export_status: exportStatusValues,
+  file_status: fileStatusValues,
+  file_kind: fileKindValues,
 } as const;
 
 export type DbEnumName = keyof typeof dbEnumValues;
