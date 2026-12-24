@@ -85,12 +85,21 @@ export async function compressImageFile(file: File): Promise<File> {
   const outputType = IMAGE_MIME_TYPES.includes(file.type)
     ? file.type
     : "image/jpeg";
-  return imageCompression(file, {
+  const compressed = await imageCompression(file, {
     maxSizeMB: 2,
     maxWidthOrHeight: IMAGE_MAX_DIMENSION,
-    useWebWorker: true,
+    // No CDN in the MVP: the library's web worker imports its script from a
+    // public CDN, so compression runs on the main thread instead.
+    useWebWorker: false,
     fileType: outputType,
     initialQuality: 0.82,
+  });
+  // browser-image-compression resolves to a Blob (its .name is a plain
+  // property, not a File name), and FormData would send "blob" — wrap it back
+  // into a real File with the user's file name.
+  return new File([compressed], file.name, {
+    type: compressed.type || file.type,
+    lastModified: file.lastModified,
   });
 }
 

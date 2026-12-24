@@ -70,7 +70,7 @@ test("settings and users: profile/policies, invite → accept, role change, susp
     ),
   });
   await expect(dropzone).toHaveAttribute("data-state", "ready");
-  await expect(page.getByText("e2e-doc.png")).toBeVisible();
+  await expect(dropzone.getByText("e2e-doc.png")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("Remove this file?")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
