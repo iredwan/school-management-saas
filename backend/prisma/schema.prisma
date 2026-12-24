@@ -139,6 +139,10 @@ model User {
   idempotencyKeys         IdempotencyKey[]
   reportExports           ReportExport[]
   uploadedFiles           FileAsset[]        @relation("FileUploadedBy")
+  teacherProfiles         Teacher[]
+  reviewedAdmissions      AdmissionApplication[] @relation("AdmissionReviewedBy")
+  createdAdmissions       AdmissionApplication[] @relation("AdmissionCreatedBy")
+  promotionRuns           PromotionRun[]
 
   @@map("users")
 }
@@ -299,6 +303,15 @@ model School {
   sections        Section[]
   subjects        Subject[]
   classSubjects   ClassSubject[]
+  students        Student[]
+  guardians       Guardian[]
+  studentEnrollments StudentEnrollment[]
+  studentGuardians StudentGuardian[]
+  teachers        Teacher[]
+  teacherAssignments TeacherAssignment[]
+  admissionApplications AdmissionApplication[]
+  promotionRuns   PromotionRun[]
+  promotionRunItems PromotionRunItem[]
 
   @@index([status, createdAt(sort: Desc)])
   @@map("schools")
@@ -479,6 +492,8 @@ model FileAsset {
 
   variants      FileAssetVariant[]
   reportExports ReportExport[]
+  studentPhotos Student[] @relation("StudentPhoto")
+  teacherPhotos Teacher[] @relation("TeacherPhoto")
 
   @@unique([schoolId, id])
   @@index([schoolId, checksumSha256])
@@ -523,6 +538,12 @@ model AcademicYear {
   createdAt DateTime             @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt DateTime             @default(now()) @db.Timestamptz(6) @map("updated_at")
 
+  enrollments        StudentEnrollment[]
+  assignments        TeacherAssignment[]
+  admissionApplications AdmissionApplication[]
+  promotionRunsFrom  PromotionRun[] @relation("PromotionFromYear")
+  promotionRunsTo    PromotionRun[] @relation("PromotionToYear")
+
   @@unique([schoolId, name])
   @@unique([schoolId, id])
   @@map("academic_years")
@@ -541,6 +562,11 @@ model Class {
 
   sections      Section[]
   classSubjects ClassSubject[]
+  enrollments   StudentEnrollment[]
+  assignments   TeacherAssignment[]
+  admissionApplications AdmissionApplication[]
+  promotionRunsFrom PromotionRun[] @relation("PromotionFromClass")
+  promotionRunsTo   PromotionRun[] @relation("PromotionToClass")
 
   @@unique([schoolId, code])
   @@unique([schoolId, name])
@@ -560,6 +586,12 @@ model Section {
   createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
 
+  enrollments   StudentEnrollment[]
+  assignments   TeacherAssignment[]
+  admissionApplications AdmissionApplication[]
+  promotionRunsFrom PromotionRun[] @relation("PromotionFromSection")
+  promotionRunsTo   PromotionRun[] @relation("PromotionToSection")
+
   @@unique([schoolId, classId, name])
   @@unique([schoolId, id])
   @@index([schoolId, classId])
@@ -577,6 +609,7 @@ model Subject {
   updatedAt DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
 
   classSubjects ClassSubject[]
+  assignments   TeacherAssignment[]
 
   @@unique([schoolId, code])
   @@unique([schoolId, id])
@@ -596,4 +629,252 @@ model ClassSubject {
   @@id([schoolId, classId, subjectId])
   @@index([schoolId, subjectId])
   @@map("class_subjects")
+}
+
+// ---------------------------------------------------------------------------
+// People, admissions & promotion (05_Schema.md 3.4/3.5) - created by P8-01.
+// Tenant tables: RLS (enabled + forced) + composite tenant FKs so a guardian
+// link, an enrollment or an assignment can never reference another school's
+// row. Trigram indexes (pg_trgm) and the partial uniques live in raw SQL.
+// ---------------------------------------------------------------------------
+
+model Student {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String        @db.Uuid @map("school_id")
+  school      School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentCode String        @map("student_code")
+  fullName    String        @map("full_name")
+  dateOfBirth DateTime?     @db.Date @map("date_of_birth")
+  gender      gender        @default(unspecified)
+  phone       String?
+  address     String?
+  status      person_status @default(active)
+  admittedOn  DateTime?     @db.Date @map("admitted_on")
+  photoFileId String?       @db.Uuid @map("photo_file_id")
+  photoFile   FileAsset?    @relation("StudentPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: Restrict)
+  deletedAt   DateTime?     @db.Timestamptz(6) @map("deleted_at")
+  version     Int           @default(1)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime      @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  guardians    StudentGuardian[]
+  enrollments  StudentEnrollment[]
+  applications AdmissionApplication[]
+  promotionRunItems PromotionRunItem[]
+
+  @@unique([schoolId, studentCode])
+  @@unique([schoolId, id])
+  @@index([schoolId, status, fullName])
+  @@index([schoolId, admittedOn(sort: Desc), id(sort: Desc)])
+  @@map("students")
+}
+
+model Guardian {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @db.Uuid @map("school_id")
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  fullName  String   @map("full_name")
+  phone     String?
+  email     String?
+  address   String?
+  deletedAt DateTime? @db.Timestamptz(6) @map("deleted_at")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  students StudentGuardian[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, phone])
+  @@map("guardians")
+}
+
+model StudentGuardian {
+  schoolId   String   @db.Uuid @map("school_id")
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentId  String   @db.Uuid @map("student_id")
+  student    Student  @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  guardianId String   @db.Uuid @map("guardian_id")
+  guardian   Guardian @relation(fields: [schoolId, guardianId], references: [schoolId, id], onDelete: Restrict)
+  relation   String
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  createdAt  DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt  DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@id([studentId, guardianId])
+  @@index([schoolId, guardianId])
+  @@map("student_guardians")
+}
+
+model StudentEnrollment {
+  id             String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String         @db.Uuid @map("school_id")
+  school         School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentId      String         @db.Uuid @map("student_id")
+  student        Student        @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  academicYearId String         @db.Uuid @map("academic_year_id")
+  academicYear   AcademicYear   @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+  classId        String         @db.Uuid @map("class_id")
+  class          Class          @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+  sectionId      String?        @db.Uuid @map("section_id")
+  section        Section?       @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Restrict)
+  rollNo         Int?           @map("roll_no")
+  status         enrollment_status @default(active)
+  startedOn      DateTime?      @db.Date @map("started_on")
+  endedOn        DateTime?      @db.Date @map("ended_on")
+  promotedFromEnrollmentId String? @db.Uuid @map("promoted_from_enrollment_id")
+  promotedFrom   StudentEnrollment? @relation("EnrollmentPromotion", fields: [schoolId, promotedFromEnrollmentId], references: [schoolId, id], onDelete: Restrict)
+  nextEnrollments StudentEnrollment[] @relation("EnrollmentPromotion")
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt      DateTime       @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  promotionRunItemsFrom PromotionRunItem[] @relation("PromotionFromEnrollment")
+  promotionRunItemsTo   PromotionRunItem[] @relation("PromotionToEnrollment")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, academicYearId, classId, sectionId, status])
+  @@index([schoolId, studentId, academicYearId])
+  @@map("student_enrollments")
+}
+
+model Teacher {
+  id           String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String        @db.Uuid @map("school_id")
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  employeeCode String        @map("employee_code")
+  fullName     String        @map("full_name")
+  phone        String?
+  email        String?
+  joinedOn     DateTime?     @db.Date @map("joined_on")
+  status       person_status @default(active)
+  userId       String?       @db.Uuid @map("user_id")
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  photoFileId  String?       @db.Uuid @map("photo_file_id")
+  photoFile    FileAsset?    @relation("TeacherPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: Restrict)
+  deletedAt    DateTime?     @db.Timestamptz(6) @map("deleted_at")
+  version      Int           @default(1)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt    DateTime      @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  assignments TeacherAssignment[]
+
+  @@unique([schoolId, employeeCode])
+  @@unique([schoolId, id])
+  @@map("teachers")
+}
+
+model TeacherAssignment {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String       @db.Uuid @map("school_id")
+  school         School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  teacherId      String       @db.Uuid @map("teacher_id")
+  teacher        Teacher      @relation(fields: [schoolId, teacherId], references: [schoolId, id], onDelete: Restrict)
+  academicYearId String       @db.Uuid @map("academic_year_id")
+  academicYear   AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+  classId        String       @db.Uuid @map("class_id")
+  class          Class        @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+  sectionId      String?      @db.Uuid @map("section_id")
+  section        Section?     @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Restrict)
+  subjectId      String?      @db.Uuid @map("subject_id")
+  subject        Subject?     @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
+  isClassTeacher Boolean      @default(false) @map("is_class_teacher")
+  isActive       Boolean      @default(true) @map("is_active")
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt      DateTime     @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([schoolId, id])
+  @@index([schoolId, teacherId, isActive])
+  @@map("teacher_assignments")
+}
+
+model AdmissionApplication {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String           @db.Uuid @map("school_id")
+  school         School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  applicationNo  String           @map("application_no")
+  applicantName  String           @map("applicant_name")
+  dateOfBirth    DateTime?        @db.Date @map("date_of_birth")
+  gender         gender           @default(unspecified)
+  guardianName   String           @map("guardian_name")
+  guardianPhone  String           @map("guardian_phone")
+  guardianEmail  String?          @map("guardian_email")
+  previousSchool String?          @map("previous_school")
+  targetAcademicYearId String      @db.Uuid @map("target_academic_year_id")
+  targetAcademicYear   AcademicYear @relation(fields: [schoolId, targetAcademicYearId], references: [schoolId, id], onDelete: Restrict)
+  targetClassId  String           @db.Uuid @map("target_class_id")
+  targetClass    Class            @relation(fields: [schoolId, targetClassId], references: [schoolId, id], onDelete: Restrict)
+  targetSectionId String?         @db.Uuid @map("target_section_id")
+  targetSection  Section?         @relation(fields: [schoolId, targetSectionId], references: [schoolId, id], onDelete: Restrict)
+  status         admission_status @default(draft)
+  submittedAt    DateTime?        @db.Timestamptz(6) @map("submitted_at")
+  reviewedById   String?          @db.Uuid @map("reviewed_by")
+  reviewedBy     User?            @relation("AdmissionReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+  reviewedAt     DateTime?        @db.Timestamptz(6) @map("reviewed_at")
+  decisionNote   String?          @map("decision_note")
+  studentId      String?          @db.Uuid @map("student_id")
+  student        Student?         @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  createdById    String           @db.Uuid @map("created_by")
+  createdBy      User             @relation("AdmissionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  version        Int              @default(1)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt      DateTime         @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([schoolId, applicationNo])
+  @@unique([schoolId, id])
+  @@index([schoolId, status, createdAt(sort: Desc)])
+  @@index([schoolId, guardianPhone])
+  @@map("admission_applications")
+}
+
+model PromotionRun {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String       @db.Uuid @map("school_id")
+  school         School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  fromAcademicYearId String   @db.Uuid @map("from_academic_year_id")
+  fromAcademicYear AcademicYear @relation("PromotionFromYear", fields: [schoolId, fromAcademicYearId], references: [schoolId, id], onDelete: Restrict)
+  toAcademicYearId String     @db.Uuid @map("to_academic_year_id")
+  toAcademicYear AcademicYear @relation("PromotionToYear", fields: [schoolId, toAcademicYearId], references: [schoolId, id], onDelete: Restrict)
+  fromClassId    String       @db.Uuid @map("from_class_id")
+  fromClass      Class        @relation("PromotionFromClass", fields: [schoolId, fromClassId], references: [schoolId, id], onDelete: Restrict)
+  toClassId      String       @db.Uuid @map("to_class_id")
+  toClass        Class        @relation("PromotionToClass", fields: [schoolId, toClassId], references: [schoolId, id], onDelete: Restrict)
+  fromSectionId  String?      @db.Uuid @map("from_section_id")
+  fromSection    Section?     @relation("PromotionFromSection", fields: [schoolId, fromSectionId], references: [schoolId, id], onDelete: Restrict)
+  toSectionId    String?      @db.Uuid @map("to_section_id")
+  toSection      Section?     @relation("PromotionToSection", fields: [schoolId, toSectionId], references: [schoolId, id], onDelete: Restrict)
+  status         String
+  idempotencyKey String?      @map("idempotency_key")
+  createdById    String       @db.Uuid @map("created_by")
+  createdBy      User         @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  executedAt     DateTime?    @db.Timestamptz(6) @map("executed_at")
+  counts         Json         @default("{}") @db.JsonB
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt      DateTime     @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  items PromotionRunItem[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("promotion_runs")
+}
+
+model PromotionRunItem {
+  id               String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId         String          @db.Uuid @map("school_id")
+  school           School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  runId            String          @db.Uuid @map("run_id")
+  run              PromotionRun    @relation(fields: [schoolId, runId], references: [schoolId, id], onDelete: Restrict)
+  studentId        String          @db.Uuid @map("student_id")
+  student          Student         @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  fromEnrollmentId String          @db.Uuid @map("from_enrollment_id")
+  fromEnrollment   StudentEnrollment @relation("PromotionFromEnrollment", fields: [schoolId, fromEnrollmentId], references: [schoolId, id], onDelete: Restrict)
+  toEnrollmentId   String?         @db.Uuid @map("to_enrollment_id")
+  toEnrollment     StudentEnrollment? @relation("PromotionToEnrollment", fields: [schoolId, toEnrollmentId], references: [schoolId, id], onDelete: Restrict)
+  outcome          promotion_outcome
+  message          String?
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt        DateTime        @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@unique([runId, studentId])
+  @@map("promotion_run_items")
 }

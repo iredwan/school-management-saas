@@ -109,19 +109,28 @@ async function countRows(
 // fails the inventory test instead of being silently skipped.
 const TENANT_TABLES = [
   { table: "academic_years", col: "school_id" },
+  { table: "admission_applications", col: "school_id" },
   { table: "audit_logs", col: "school_id" },
   { table: "class_subjects", col: "school_id" },
   { table: "classes", col: "school_id" },
   { table: "file_asset_variants", col: "school_id" },
   { table: "file_assets", col: "school_id" },
+  { table: "guardians", col: "school_id" },
   { table: "idempotency_keys", col: "school_id" },
   { table: "number_sequences", col: "school_id" },
+  { table: "promotion_run_items", col: "school_id" },
+  { table: "promotion_runs", col: "school_id" },
   { table: "report_exports", col: "school_id" },
   { table: "school_memberships", col: "school_id" },
   { table: "school_settings", col: "school_id" },
   { table: "schools", col: "id" },
   { table: "sections", col: "school_id" },
+  { table: "student_enrollments", col: "school_id" },
+  { table: "student_guardians", col: "school_id" },
+  { table: "students", col: "school_id" },
   { table: "subjects", col: "school_id" },
+  { table: "teacher_assignments", col: "school_id" },
+  { table: "teachers", col: "school_id" },
   { table: "user_invitations", col: "school_id" },
 ] as const;
 
@@ -296,23 +305,31 @@ beforeAll(async () => {
   }> = [];
   academicSeed.push({ ctx: ctxA, schoolId: fx.schoolA });
   academicSeed.push({ ctx: ctxB, schoolId: fx.schoolB });
-  for (const [index, seed] of academicSeed.entries()) {
-    const suffix = index === 0 ? "a" : "b";
-    await ownerQ(
+  const structureSeed: Array<{
+    ctx: Ctx;
+    schoolId: string;
+    userId: string;
+    suffix: string;
+  }> = [
+    { ctx: ctxA, schoolId: fx.schoolA, userId: fx.userA, suffix: "a" },
+    { ctx: ctxB, schoolId: fx.schoolB, userId: fx.userB, suffix: "b" },
+  ];
+  for (const seed of structureSeed) {
+    const yearRow = await ownerQ<{ id: string }>(
       seed.ctx,
       `INSERT INTO academic_years (school_id, name, starts_on, ends_on, is_current)
-       VALUES ($1, $2, '2026-01-01', '2026-12-31', true)`,
-      [seed.schoolId, `P7 Year ${suffix}`],
+       VALUES ($1, $2, '2026-01-01', '2026-12-31', true) RETURNING id`,
+      [seed.schoolId, `P7 Year ${seed.suffix}`],
     );
     const classRow = await ownerQ<{ id: string }>(
       seed.ctx,
       `INSERT INTO classes (school_id, name, code) VALUES ($1, 'Class 6', 'C6') RETURNING id`,
       [seed.schoolId],
     );
-    await ownerQ(
+    const sectionRow = await ownerQ<{ id: string }>(
       seed.ctx,
       `INSERT INTO sections (school_id, class_id, name, capacity)
-       VALUES ($1, $2, 'A', 40)`,
+       VALUES ($1, $2, 'A', 40) RETURNING id`,
       [seed.schoolId, classRow[0].id],
     );
     const subjectRow = await ownerQ<{ id: string }>(
@@ -325,6 +342,86 @@ beforeAll(async () => {
       `INSERT INTO class_subjects (school_id, class_id, subject_id)
        VALUES ($1, $2, $3)`,
       [seed.schoolId, classRow[0].id, subjectRow[0].id],
+    );
+
+    // P8-01: one row per people/admission/promotion table and school
+    // (05_Schema §3.4/§3.5).
+    const studentRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO students (school_id, student_code, full_name, date_of_birth)
+       VALUES ($1, $2, 'RLS Student', '2015-05-10') RETURNING id`,
+      [seed.schoolId, `RLS-STU-${seed.suffix}`],
+    );
+    const guardianRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO guardians (school_id, full_name, phone)
+       VALUES ($1, 'RLS Guardian', '01700000000') RETURNING id`,
+      [seed.schoolId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO student_guardians (school_id, student_id, guardian_id, relation, is_primary)
+       VALUES ($1, $2, $3, 'guardian', true)`,
+      [seed.schoolId, studentRow[0].id, guardianRow[0].id],
+    );
+    const enrollmentRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO student_enrollments (school_id, student_id, academic_year_id, class_id, section_id, roll_no)
+       VALUES ($1, $2, $3, $4, $5, 1) RETURNING id`,
+      [
+        seed.schoolId,
+        studentRow[0].id,
+        yearRow[0].id,
+        classRow[0].id,
+        sectionRow[0].id,
+      ],
+    );
+    const teacherRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO teachers (school_id, employee_code, full_name)
+       VALUES ($1, 'EMP-001', 'RLS Teacher') RETURNING id`,
+      [seed.schoolId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO teacher_assignments (school_id, teacher_id, academic_year_id, class_id, section_id)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        seed.schoolId,
+        teacherRow[0].id,
+        yearRow[0].id,
+        classRow[0].id,
+        sectionRow[0].id,
+      ],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO admission_applications
+         (school_id, application_no, applicant_name, guardian_name, guardian_phone,
+          target_academic_year_id, target_class_id, created_by)
+       VALUES ($1, $2, 'RLS Applicant', 'RLS Guardian', '01700000000', $3, $4, $5)`,
+      [
+        seed.schoolId,
+        `RLS-APP-${seed.suffix}`,
+        yearRow[0].id,
+        classRow[0].id,
+        seed.userId,
+      ],
+    );
+    const runRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO promotion_runs
+         (school_id, from_academic_year_id, to_academic_year_id, from_class_id,
+          to_class_id, status, created_by)
+       VALUES ($1, $2, $2, $3, $3, 'executed', $4) RETURNING id`,
+      [seed.schoolId, yearRow[0].id, classRow[0].id, seed.userId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO promotion_run_items
+         (school_id, run_id, student_id, from_enrollment_id, outcome)
+       VALUES ($1, $2, $3, $4, 'promoted')`,
+      [seed.schoolId, runRow[0].id, studentRow[0].id, enrollmentRow[0].id],
     );
   }
 
@@ -424,6 +521,15 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "sections",
       "subjects",
       "class_subjects",
+      "students",
+      "guardians",
+      "student_guardians",
+      "student_enrollments",
+      "teachers",
+      "teacher_assignments",
+      "admission_applications",
+      "promotion_runs",
+      "promotion_run_items",
     ]) {
       expect(byTable.get(table), table).toEqual([
         "platform_read:SELECT",
@@ -652,6 +758,41 @@ describe("§2.4 #2 — sms_app is confined to its tenant context", () => {
         table: "class_subjects",
         update: `UPDATE class_subjects SET subject_id = subject_id WHERE school_id = $1`,
         del: `DELETE FROM class_subjects WHERE school_id = $1`,
+      },
+      {
+        table: "students",
+        update: `UPDATE students SET full_name = 'Hijacked Student' WHERE school_id = $1`,
+        del: `DELETE FROM students WHERE school_id = $1`,
+      },
+      {
+        table: "guardians",
+        update: `UPDATE guardians SET full_name = 'Hijacked Guardian' WHERE school_id = $1`,
+        del: `DELETE FROM guardians WHERE school_id = $1`,
+      },
+      {
+        table: "student_enrollments",
+        update: `UPDATE student_enrollments SET roll_no = 99 WHERE school_id = $1`,
+        del: `DELETE FROM student_enrollments WHERE school_id = $1`,
+      },
+      {
+        table: "teachers",
+        update: `UPDATE teachers SET full_name = 'Hijacked Teacher' WHERE school_id = $1`,
+        del: `DELETE FROM teachers WHERE school_id = $1`,
+      },
+      {
+        table: "teacher_assignments",
+        update: `UPDATE teacher_assignments SET is_active = false WHERE school_id = $1`,
+        del: `DELETE FROM teacher_assignments WHERE school_id = $1`,
+      },
+      {
+        table: "admission_applications",
+        update: `UPDATE admission_applications SET applicant_name = 'Hijacked' WHERE school_id = $1`,
+        del: `DELETE FROM admission_applications WHERE school_id = $1`,
+      },
+      {
+        table: "promotion_runs",
+        update: `UPDATE promotion_runs SET status = 'failed' WHERE school_id = $1`,
+        del: `DELETE FROM promotion_runs WHERE school_id = $1`,
       },
       {
         table: "schools",

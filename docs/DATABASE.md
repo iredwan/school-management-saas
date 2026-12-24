@@ -60,12 +60,13 @@ asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
 | Extensions `btree_gist`, `pg_trgm` | 2 | `20261123000000_init_extensions_and_functions` (P1-01) | exclusion constraints, fuzzy search indexes (future tables) |
 | `EXCLUDE` constraints | 1 | P7-01 (`academic_years_no_overlap`) | academic-year date ranges cannot overlap inside a school (US-010) |
 | Schema `app` + 9 functions | 10 | P1-01 (`current_school_id`, `current_user_id`, `platform_mode`, `set_updated_at`, `deny_mutation`), P1-04 (`next_number`), P1-07 (`apply_tenant_isolation`), P2-13 (`purge_expired`), P5-04 (`find_invitation`) | RLS context readers, timestamp trigger, audit immutability, per-school sequences, RLS helper, expired-row housekeeping |
-| `CHECK` constraints | 19 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs), P6-01 (file_assets, file_asset_variants), P7-01 (academic_years, sections) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape, date range, positive capacity |
-| Partial indexes | 7 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`), P6-01 (`file_assets_school_linked_idx`, `file_assets_orphan_idx`), P7-01 (`academic_years_one_current_key`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions, one current academic year |
-| Triggers | 24 | P1-03/P1-04/P1-06/P6-01/P7-01 (`*_set_updated_at`, 23 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
-| RLS flags + policies | 15 tables / 33 policies | P1-07, P2-13, P6-01, P7-01 | `tenant_isolation` + `platform_read` for the standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
+| `CHECK` constraints | 27 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs), P6-01 (file_assets, file_asset_variants), P7-01 (academic_years, sections), P8-01 (students, guardians, student_enrollments, teachers, admission_applications, promotion_runs) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape, date range, positive capacity/roll, teacher status domain, rejection note, promotion status domain |
+| Partial indexes | 13 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`), P6-01 (`file_assets_school_linked_idx`, `file_assets_orphan_idx`), P7-01 (`academic_years_one_current_key`), P8-01 (`student_guardians_one_primary_key`, `student_enrollments_active_year_key`, `student_enrollments_section_roll_key`, `teachers_school_user_key`, `admission_applications_student_key`, `promotion_runs_idempotency_key`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions, one current academic year, one primary guardian, one active enrollment per year, unique roll per section, one teacher profile per user, one student per approved application, one run per idempotency key |
+| Trigram / expression indexes (P8-01) | 7 | P8-01 (`students_full_name_trgm_idx`, `students_student_code_trgm_idx`, `students_duplicate_idx`, `guardians_full_name_trgm_idx`, `teachers_full_name_trgm_idx`, `admission_applications_applicant_name_trgm_idx`, `teacher_assignments_unique_scope_key`) | pg_trgm search indexes (Business Spec §7.3 student/teacher search), duplicate-suspect index, `NULLS NOT DISTINCT` assignment scope |
+| Triggers | 33 | P1-03/P1-04/P1-06/P6-01/P7-01/P8-01 (`*_set_updated_at`, 32 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role |
+| RLS flags + policies | 24 tables / 51 policies | P1-07, P2-13, P6-01, P7-01, P8-01 | `tenant_isolation` + `platform_read` for the standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
 
-Deferred custom objects (add them here when their migration lands): trigram GIN indexes (P8/P11),
+Deferred custom objects (add them here when their migration lands): trigram GIN indexes (P11),
 `invoice_balances` view + `payment_unallocated` (P10-01), `exam_marks_max_check` trigger (P11-01).
 
 ## 4. Allow-list (parsed by `backend/scripts/schema-drift.mjs`)
@@ -126,9 +127,33 @@ check:public.file_asset_variants.file_asset_variants_dimensions_positive_check
 # CHECK constraints (P7-01)
 check:public.academic_years.academic_years_date_range_check
 check:public.sections.sections_capacity_positive_check
+# CHECK constraints (P8-01)
+check:public.students.students_full_name_length_check
+check:public.students.students_date_of_birth_past_check
+check:public.guardians.guardians_full_name_length_check
+check:public.student_enrollments.student_enrollments_roll_no_positive_check
+check:public.student_enrollments.student_enrollments_date_range_check
+check:public.teachers.teachers_status_check
+check:public.admission_applications.admission_applications_rejection_note_check
+check:public.promotion_runs.promotion_runs_status_check
 
 # EXCLUDE constraints (P7-01)
 exclusion:public.academic_years.academic_years_no_overlap
+
+# trigram / expression / partial indexes (P8-01)
+index:public.students_full_name_trgm_idx
+index:public.students_student_code_trgm_idx
+index:public.students_duplicate_idx
+index:public.guardians_full_name_trgm_idx
+index:public.student_guardians_one_primary_key
+index:public.student_enrollments_active_year_key
+index:public.student_enrollments_section_roll_key
+index:public.teachers_school_user_key
+index:public.teachers_full_name_trgm_idx
+index:public.teacher_assignments_unique_scope_key
+index:public.admission_applications_student_key
+index:public.admission_applications_applicant_name_trgm_idx
+index:public.promotion_runs_idempotency_key
 
 # updated_at triggers (P1-03)
 trigger:public.users.users_set_updated_at
@@ -159,6 +184,16 @@ trigger:public.classes.classes_set_updated_at
 trigger:public.sections.sections_set_updated_at
 trigger:public.subjects.subjects_set_updated_at
 trigger:public.class_subjects.class_subjects_set_updated_at
+# updated_at triggers (P8-01)
+trigger:public.students.students_set_updated_at
+trigger:public.guardians.guardians_set_updated_at
+trigger:public.student_guardians.student_guardians_set_updated_at
+trigger:public.student_enrollments.student_enrollments_set_updated_at
+trigger:public.teachers.teachers_set_updated_at
+trigger:public.teacher_assignments.teacher_assignments_set_updated_at
+trigger:public.admission_applications.admission_applications_set_updated_at
+trigger:public.promotion_runs.promotion_runs_set_updated_at
+trigger:public.promotion_run_items.promotion_run_items_set_updated_at
 
 # RLS flags: RLS enabled + forced (P1-07)
 rls:public.school_settings
@@ -176,6 +211,15 @@ rls:public.classes
 rls:public.sections
 rls:public.subjects
 rls:public.class_subjects
+rls:public.students
+rls:public.guardians
+rls:public.student_guardians
+rls:public.student_enrollments
+rls:public.teachers
+rls:public.teacher_assignments
+rls:public.admission_applications
+rls:public.promotion_runs
+rls:public.promotion_run_items
 
 # RLS policies — standard §2.2 set (P1-07)
 policy:public.school_settings.tenant_isolation
@@ -203,6 +247,24 @@ policy:public.subjects.tenant_isolation
 policy:public.subjects.platform_read
 policy:public.class_subjects.tenant_isolation
 policy:public.class_subjects.platform_read
+policy:public.students.tenant_isolation
+policy:public.students.platform_read
+policy:public.guardians.tenant_isolation
+policy:public.guardians.platform_read
+policy:public.student_guardians.tenant_isolation
+policy:public.student_guardians.platform_read
+policy:public.student_enrollments.tenant_isolation
+policy:public.student_enrollments.platform_read
+policy:public.teachers.tenant_isolation
+policy:public.teachers.platform_read
+policy:public.teacher_assignments.tenant_isolation
+policy:public.teacher_assignments.platform_read
+policy:public.admission_applications.tenant_isolation
+policy:public.admission_applications.platform_read
+policy:public.promotion_runs.tenant_isolation
+policy:public.promotion_runs.platform_read
+policy:public.promotion_run_items.tenant_isolation
+policy:public.promotion_run_items.platform_read
 # RLS policies — special §2.3 sets (P1-07)
 policy:public.schools.tenant_isolation
 policy:public.schools.tenant_insert

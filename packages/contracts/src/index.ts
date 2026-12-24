@@ -7,3 +7,7 @@ export * from "./schools/index.js";
 export * from "./users/index.js";
 export * from "./files/index.js";
 export * from "./academics/index.js";
+export * from "./students/index.js";
+export * from "./teachers/index.js";
+export * from "./admissions/index.js";
+export * from "./promotions/index.js";

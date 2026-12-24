@@ -48,6 +48,22 @@
     "./academics": {
       "types": "./dist/academics/index.d.ts",
       "import": "./dist/academics/index.js"
+    },
+    "./students": {
+      "types": "./dist/students/index.d.ts",
+      "import": "./dist/students/index.js"
+    },
+    "./teachers": {
+      "types": "./dist/teachers/index.d.ts",
+      "import": "./dist/teachers/index.js"
+    },
+    "./admissions": {
+      "types": "./dist/admissions/index.d.ts",
+      "import": "./dist/admissions/index.js"
+    },
+    "./promotions": {
+      "types": "./dist/promotions/index.d.ts",
+      "import": "./dist/promotions/index.js"
     }
   },
   "scripts": {

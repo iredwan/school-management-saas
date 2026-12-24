@@ -35,7 +35,15 @@ export interface SeedSummary {
   readonly classesCreated: number;
   readonly sectionsCreated: number;
   readonly subjectsCreated: number;
+  readonly studentsCreated: number;
+  readonly guardiansCreated: number;
+  readonly enrollmentsCreated: number;
+  readonly teachersCreated: number;
+  readonly teacherAssignmentsCreated: number;
 }
+
+/** 05_Schema §9: 30 deterministic students per tenant. */
+export const SEED_STUDENT_COUNT = 30;
 
 /** Refuses production (05_Schema §9, TRD §9). */
 export function assertSeedAllowed(env: NodeJS.ProcessEnv = process.env): void {
@@ -64,33 +72,47 @@ export async function seedDatabase(
     classesCreated: 0,
     sectionsCreated: 0,
     subjectsCreated: 0,
+    studentsCreated: 0,
+    guardiansCreated: 0,
+    enrollmentsCreated: 0,
+    teachersCreated: 0,
+    teacherAssignmentsCreated: 0,
   };
 
   // P7: the §9 academic structure per tenant — current academic year,
   // 3 classes x 2 sections, subjects. Idempotent by the natural unique keys.
+  interface SeededStructure {
+    readonly yearId: string;
+    readonly classId: string;
+    readonly sectionId: string;
+  }
+
   const ensureAcademics = async (
     tx: Prisma.TransactionClient,
     schoolId: string,
     academic: SeedAcademicStructure,
-  ): Promise<void> => {
+  ): Promise<SeededStructure> => {
     const year = await tx.academicYear.findUnique({
       where: {
         schoolId_name: { schoolId, name: academic.academicYear.name },
       },
     });
-    if (!year) {
-      await tx.academicYear.create({
-        data: {
-          schoolId,
-          name: academic.academicYear.name,
-          startsOn: new Date(`${academic.academicYear.startsOn}T00:00:00Z`),
-          endsOn: new Date(`${academic.academicYear.endsOn}T00:00:00Z`),
-          status: "active",
-          isCurrent: true,
-        },
-      });
-      counts.academicYearsCreated += 1;
-    }
+    const createdYear = year
+      ? year
+      : await tx.academicYear.create({
+          data: {
+            schoolId,
+            name: academic.academicYear.name,
+            startsOn: new Date(`${academic.academicYear.startsOn}T00:00:00Z`),
+            endsOn: new Date(`${academic.academicYear.endsOn}T00:00:00Z`),
+            status: "active",
+            isCurrent: true,
+          },
+        });
+    if (!year) counts.academicYearsCreated += 1;
+
+    let firstClassId = "";
+    let firstSectionId = "";
 
     for (const seedClass of academic.classes) {
       const existingClass = await tx.class.findUnique({
@@ -107,6 +129,7 @@ export async function seedDatabase(
           },
         }));
       if (!existingClass) counts.classesCreated += 1;
+      if (firstClassId === "") firstClassId = classRow.id;
 
       for (const section of seedClass.sections) {
         const existingSection = await tx.section.findUnique({
@@ -119,7 +142,7 @@ export async function seedDatabase(
           },
         });
         if (!existingSection) {
-          await tx.section.create({
+          const createdSection = await tx.section.create({
             data: {
               schoolId,
               classId: classRow.id,
@@ -128,6 +151,9 @@ export async function seedDatabase(
             },
           });
           counts.sectionsCreated += 1;
+          if (firstSectionId === "") firstSectionId = createdSection.id;
+        } else if (classRow.id === firstClassId && firstSectionId === "") {
+          firstSectionId = existingSection.id;
         }
       }
     }
@@ -141,6 +167,126 @@ export async function seedDatabase(
           data: { schoolId, name: subject.name, code: subject.code },
         });
         counts.subjectsCreated += 1;
+      }
+    }
+
+    return {
+      yearId: createdYear.id,
+      classId: firstClassId,
+      sectionId: firstSectionId,
+    };
+  };
+
+  // P8 seed (05_Schema §9): 30 students per tenant with a primary guardian
+  // and an active enrollment in the current year, plus one teacher profile
+  // linked to the seeded teacher login and one class-teacher assignment.
+  const ensurePeople = async (
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    structure: SeededStructure,
+    teacherUserId: string | undefined,
+  ): Promise<void> => {
+    const year = await tx.academicYear.findUnique({
+      where: { id: structure.yearId },
+    });
+    const yearName = year?.name ?? "2026";
+    for (let index = 1; index <= SEED_STUDENT_COUNT; index += 1) {
+      const code = `${yearName}-${String(index).padStart(4, "0")}`;
+      const existing = await tx.student.findUnique({
+        where: { schoolId_studentCode: { schoolId, studentCode: code } },
+      });
+      if (existing) continue;
+      const student = await tx.student.create({
+        data: {
+          schoolId,
+          studentCode: code,
+          fullName: `Seed Student ${String(index).padStart(2, "0")}`,
+          dateOfBirth: new Date(
+            `2014-01-${String(((index - 1) % 28) + 1).padStart(2, "0")}T00:00:00Z`,
+          ),
+          gender: index % 2 === 0 ? "female" : "male",
+          admittedOn: new Date("2026-01-05T00:00:00Z"),
+          status: "active",
+        },
+      });
+      counts.studentsCreated += 1;
+
+      const guardian = await tx.guardian.create({
+        data: {
+          schoolId,
+          fullName: `Seed Guardian ${String(index).padStart(2, "0")}`,
+          phone: `0170000${String(index).padStart(4, "0")}`,
+        },
+      });
+      counts.guardiansCreated += 1;
+      await tx.studentGuardian.create({
+        data: {
+          schoolId,
+          studentId: student.id,
+          guardianId: guardian.id,
+          relation: "guardian",
+          isPrimary: true,
+        },
+      });
+
+      await tx.studentEnrollment.create({
+        data: {
+          schoolId,
+          studentId: student.id,
+          academicYearId: structure.yearId,
+          classId: structure.classId,
+          sectionId: structure.sectionId,
+          rollNo: index,
+          status: "active",
+          startedOn: new Date("2026-01-05T00:00:00Z"),
+        },
+      });
+      counts.enrollmentsCreated += 1;
+    }
+
+    if (teacherUserId !== undefined) {
+      const existingTeacher = await tx.teacher.findUnique({
+        where: {
+          schoolId_employeeCode: { schoolId, employeeCode: "EMP-001" },
+        },
+      });
+      const teacher =
+        existingTeacher ??
+        (await tx.teacher.create({
+          data: {
+            schoolId,
+            employeeCode: "EMP-001",
+            fullName: "Seed Teacher",
+            email: "teacher@seed.example.test",
+            joinedOn: new Date("2025-01-05T00:00:00Z"),
+            status: "active",
+            userId: teacherUserId,
+          },
+        }));
+      if (!existingTeacher) counts.teachersCreated += 1;
+
+      const existingAssignment = await tx.teacherAssignment.findFirst({
+        where: {
+          schoolId,
+          teacherId: teacher.id,
+          academicYearId: structure.yearId,
+          classId: structure.classId,
+          sectionId: structure.sectionId,
+          subjectId: null,
+        },
+      });
+      if (!existingAssignment) {
+        await tx.teacherAssignment.create({
+          data: {
+            schoolId,
+            teacherId: teacher.id,
+            academicYearId: structure.yearId,
+            classId: structure.classId,
+            sectionId: structure.sectionId,
+            isClassTeacher: true,
+          },
+        });
+        counts.teacherAssignmentsCreated += 1;
       }
     }
   };
@@ -169,11 +315,15 @@ export async function seedDatabase(
   for (const school of dataset.schools) {
     const members: ResolvedMember[] = [];
     let adminId: string | undefined;
+    let teacherUserId: string | undefined;
     for (const membership of school.memberships) {
       const userId = await ensureUser(membership.user);
       members.push({ role: membership.role, userId });
       if (membership.role === "school_admin" && adminId === undefined) {
         adminId = userId;
+      }
+      if (membership.role === "teacher" && teacherUserId === undefined) {
+        teacherUserId = userId;
       }
     }
     if (adminId === undefined) {
@@ -234,7 +384,12 @@ export async function seedDatabase(
             counts.membershipsCreated += 1;
           }
 
-          await ensureAcademics(tx, created.id, school.academic);
+          const structure = await ensureAcademics(
+            tx,
+            created.id,
+            school.academic,
+          );
+          await ensurePeople(tx, created.id, structure, teacherUserId);
         },
       );
       continue;
@@ -272,7 +427,12 @@ export async function seedDatabase(
             counts.membershipsCreated += 1;
           }
         }
-        await ensureAcademics(tx, existing.id, school.academic);
+        const structure = await ensureAcademics(
+          tx,
+          existing.id,
+          school.academic,
+        );
+        await ensurePeople(tx, existing.id, structure, teacherUserId);
       },
     );
   }
