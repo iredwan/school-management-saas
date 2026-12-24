@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P12-01` · **Last completed:** `P11-07` · **Updated:** 2026-12-24
+**Next task:** `P12-02` · **Last completed:** `P12-01` · **Updated:** 2026-12-24
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -294,6 +294,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-24 | P11-05 | e25f71c | Published-result correction workflow (reason, old → new, audit, recalc/ranks) + correction history endpoint (3b88f60); `exams-corrections.integration.spec.ts` 8 tests |
 | 2026-12-24 | P11-06 | 193e8d8 | Results list API with filters/search/sort/pagination and teacher scope; `exams-results-list.integration.spec.ts` 6 tests |
 | 2026-12-24 | P11-07 | 78bbf90 | FE exams list/detail/marks grid/results list + grading scale settings tab; bn/en catalogs; OpenAPI regenerated; Playwright exams journey — users suite 8/8 green (30 s) |
+| 2026-12-24 | P12-01 | 2edbcd1 | Migration `20261224140000_notices`: enums `notice_status`/`notice_audience_type` (contracts `dbEnumValues` 24), models `notices` (v, soft-delete), `notice_audience`, `notice_reads` (composite PK), CHECKs (title 1–200, non-blank body, exactly one of role/class_id), feed partial index `notices_feed_idx`, updated_at triggers, RLS via `app.apply_tenant_isolation`; `rls.spec` inventory/fixtures extended, new `notice-models.spec.ts` (5 tests); DATABASE.md allow-list updated |
 
 ## P0 — Repository, toolchain, verification spikes
 - [x] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`. — ✅ 2026-11-11 e82a350
@@ -429,7 +430,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 - [x] **P11-07** FE exams list/detail, marks grid (keyboard nav, autosave, conflicts), results list, publish/correct dialogs. *Verify:* e2e. — ✅ 2026-12-24 78bbf90 (`features/exams/api.ts`, query keys; `/app/exams` (URL filters/search/pagination + create dialog with subject rows), `/app/exams/[id]` (status actions, publish ConfirmDialog, results table, correction dialog + correction history), `/app/exams/[id]/marks` (keyboard grid: Enter moves down, per-cell status + marks, inline > max validation, per-row autosave with version, 409 conflict → Reload row, read-only outside marks entry), `/app/results` (filters + pagination); settings Grading scale tab (list, create with bands, make default); bn/en catalogs; OpenAPI regenerated; Playwright exams journey in `users.spec.ts` — full users suite 8/8 green)
 
 ## P12 — Notices, dashboard, audit viewer
-- [ ] **P12-01** Models + RLS: notices, notice_audience, notice_reads. *Verify:* RLS suite.
+- [x] **P12-01** Models + RLS: notices, notice_audience, notice_reads. *Verify:* RLS suite. — ✅ 2026-12-24 2edbcd1
 - [ ] **P12-02** Notice CRUD/publish/schedule + `GET /notices/feed` (cursor, audience authorization) + attachments via files. *Verify:* cursor stability with identical timestamps; no unauthorised item ever returned.
 - [ ] **P12-03** `GET /dashboard/summary` (aggregate, role-aware) + `GET /dashboard/activity` (cursor). *Verify:* teacher can't see finance numbers.
 - [ ] **P12-04** `GET /audit-logs` cursor + filters; access audited. *Verify:* scope tests; teacher sees only own actions.
