@@ -833,3 +833,115 @@ test("fees: setup → invoice → record payment → verify → balance update (
   await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("0.00").first()).toBeVisible();
 });
+
+test("exams: create → marks entry → preview → publish → correction (P11-07)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  // Make sure the academic year, a class and a subject exist.
+  await page.goto("/app/academic-years");
+  await expect(
+    page.getByRole("heading", { name: "Academic years" }),
+  ).toBeVisible();
+  const yearsEmpty = page.getByText("No academic years yet");
+  await expect(yearsEmpty.or(page.getByRole("table")).first()).toBeVisible();
+  if (await yearsEmpty.isVisible().catch(() => false)) {
+    await page
+      .getByRole("button", { name: "New academic year" })
+      .first()
+      .click();
+    await page.getByLabel("Name").fill("2026");
+    await page.getByLabel("Starts on").fill("2026-01-01");
+    await page.getByLabel("Ends on").fill("2026-12-31");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Academic year created.")).toBeVisible();
+  }
+
+  await page.goto("/app/classes");
+  await expect(page.getByRole("heading", { name: "Classes" })).toBeVisible();
+  const classesEmpty = page.getByText("No classes yet");
+  await expect(classesEmpty.or(page.getByRole("table")).first()).toBeVisible();
+  if (await classesEmpty.isVisible().catch(() => false)) {
+    await page.getByRole("button", { name: "New class" }).first().click();
+    await page.getByLabel("Name").fill("Class 10");
+    await page.getByLabel("Code").fill("C10");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Class created.")).toBeVisible();
+  }
+
+  await page.goto("/app/subjects");
+  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
+  const subjectsEmpty = page.getByText("No subjects yet");
+  await expect(subjectsEmpty.or(page.getByRole("table")).first()).toBeVisible();
+  if (await subjectsEmpty.isVisible().catch(() => false)) {
+    await page.getByRole("button", { name: "New subject" }).first().click();
+    await page.getByLabel("Name").fill("Mathematics");
+    await page.getByLabel("Code").fill("MATH");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Subject created.")).toBeVisible();
+  }
+
+  const stamp = Date.now();
+  const examName = `E2E Exam ${stamp}`;
+
+  await page.goto("/app/exams");
+  await expect(page.getByRole("heading", { name: "Exams" })).toBeVisible();
+  await page.getByRole("button", { name: "Create exam" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Exam name").fill(examName);
+  await dialog.getByRole("combobox", { name: "Academic year" }).click();
+  await page.getByRole("option").first().click();
+  await dialog.getByRole("combobox", { name: "Class" }).click();
+  await page.getByRole("option").first().click();
+  await dialog.getByLabel("Starts on").fill("2026-11-01");
+  await dialog.getByLabel("Ends on").fill("2026-11-10");
+  await dialog.getByRole("combobox", { name: "Subject" }).click();
+  await page.getByRole("option").first().click();
+  await dialog.getByRole("button", { name: "Create exam" }).click();
+  await expect(page.getByText("Exam created.")).toBeVisible();
+
+  await page.getByRole("link", { name: examName }).click();
+  await expect(page).toHaveURL(/\/app\/exams\/[0-9a-f-]+$/);
+  const examUrl = page.url();
+
+  await page.getByRole("button", { name: "Open marks entry" }).click();
+  await expect(page.getByText("Status updated.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Marks entry", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/exams\/[0-9a-f-]+\/marks$/);
+  const firstCell = page.locator('input[data-row="0"][data-col="0"]');
+  await firstCell.fill("85");
+  await firstCell.blur();
+  await expect(page.getByText("Row saved.")).toBeVisible();
+
+  await page.goto(examUrl);
+  await page.getByRole("button", { name: "Preview results" }).click();
+  await expect(page.getByText("Status updated.")).toBeVisible();
+  await page.getByRole("button", { name: "Publish results" }).click();
+  const publishDialog = page.getByRole("dialog");
+  await publishDialog
+    .getByRole("button", { name: "Publish", exact: true })
+    .click();
+  await expect(page.getByText("Results published.")).toBeVisible();
+  await expect(page.getByText("85.00%")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Correct", exact: true })
+    .first()
+    .click();
+  const correction = page.getByRole("dialog");
+  await correction.getByLabel("Marks").fill("90");
+  await correction.getByLabel("Reason").fill("Recheck of the answer script");
+  await correction.getByRole("button", { name: "Save correction" }).click();
+  await expect(page.getByText("Result corrected.")).toBeVisible();
+  await expect(page.getByText("90.00%")).toBeVisible();
+});

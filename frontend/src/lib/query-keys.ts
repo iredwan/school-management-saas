@@ -34,4 +34,10 @@ export const queryKeys = {
   invoice: (id: string) => ["fees", "invoice", id] as const,
   payments: (query: object = {}) => ["fees", "payments", query] as const,
   payment: (id: string) => ["fees", "payment", id] as const,
+  gradingScales: () => ["grading-scales"] as const,
+  exams: (query: object = {}) => ["exams", "list", query] as const,
+  exam: (id: string) => ["exams", "detail", id] as const,
+  marksGrid: (examId: string) => ["exams", "marks", examId] as const,
+  results: (query: object = {}) => ["results", "list", query] as const,
+  corrections: (examId: string) => ["corrections", examId] as const,
 };

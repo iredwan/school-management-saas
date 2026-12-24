@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { StoragePanel } from "@/features/files/storage-panel";
+import { GradingScalePanel } from "@/features/exams/grading-scale-panel";
 import {
   useSchool,
   useSettings,
@@ -405,6 +406,9 @@ export default function SettingsPage() {
           <TabsTrigger value="storage">
             {t("pages.settings.tabs.storage")}
           </TabsTrigger>
+          <TabsTrigger value="grading">
+            {t("pages.settings.tabs.grading")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="profile">
           <ProfileForm key={`profile-${school.version}`} school={school} />
@@ -420,6 +424,9 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="storage">
           <StoragePanel quotaBytes={settings.storageQuotaBytes} />
+        </TabsContent>
+        <TabsContent value="grading">
+          <GradingScalePanel />
         </TabsContent>
       </Tabs>
     </div>
