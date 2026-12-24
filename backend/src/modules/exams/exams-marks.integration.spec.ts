@@ -57,7 +57,7 @@ let subjectBId = "";
 let examId = "";
 let subjectAExamId = "";
 let subjectBExamId = "";
-const students: Array<{ id: string; enrollmentId: string }> = [];
+const students: Array<{ id: string }> = [];
 
 let teacherSid = "";
 let teacherUserId = "";
@@ -121,10 +121,7 @@ beforeAll(async () => {
     });
     expect(created.status).toBe(201);
     const student = data<Student>(created);
-    students.push({
-      id: student.id,
-      enrollmentId: student.enrollment?.id ?? "",
-    });
+    students.push({ id: student.id });
   }
 
   const scale = await fx.postWithCsrf(sid, "/api/v1/grading-scales", {
