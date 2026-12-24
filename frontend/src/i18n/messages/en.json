@@ -207,7 +207,8 @@
       "tabs": {
         "profile": "School profile",
         "locale": "Locale",
-        "policies": "Policies"
+        "policies": "Policies",
+        "storage": "Storage"
       },
       "profile": {
         "name": "School name",
@@ -348,6 +349,11 @@
       "accepted": "Invitation accepted.",
       "mismatch": "This invitation is for another email. Sign in with that email.",
       "alreadyMember": "You are already a member of this school."
+    },
+    "storage": {
+      "title": "Storage",
+      "description": "Upload a document to your school's private storage.",
+      "quota": "Storage quota: {quota}"
     }
   },
   "roles": {
@@ -386,5 +392,35 @@
     "preferencesSection": "Preferences",
     "theme": "Theme",
     "language": "Language"
+  },
+  "files": {
+    "dropzone": {
+      "title": "Drag a file here or",
+      "dropNow": "Drop the file to upload",
+      "choose": "Choose file",
+      "hint": "JPEG, PNG, WebP or PDF — up to {size}",
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "chooseAnother": "Choose another file",
+      "remove": "Remove",
+      "removeConfirm": "Remove this file?",
+      "removeCancel": "Keep file",
+      "states": {
+        "validating": "Checking the file…",
+        "compressing": "Preparing the image…",
+        "uploadingPercent": "Uploading… {percent}%",
+        "processing": "Processing…",
+        "ready": "Upload complete",
+        "rejected": "Upload rejected",
+        "failed": "Upload failed"
+      },
+      "errors": {
+        "type": "This file type is not supported. Use JPEG, PNG, WebP or PDF.",
+        "size": "The file is larger than {size}.",
+        "network": "Couldn't reach the server. Try again.",
+        "server": "The file was rejected by the server.",
+        "remove": "The file could not be removed."
+      }
+    }
   }
 }

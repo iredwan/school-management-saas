@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
+import { StoragePanel } from "@/features/files/storage-panel";
 import {
   useSchool,
   useSettings,
@@ -401,6 +402,9 @@ export default function SettingsPage() {
           <TabsTrigger value="policies">
             {t("pages.settings.tabs.policies")}
           </TabsTrigger>
+          <TabsTrigger value="storage">
+            {t("pages.settings.tabs.storage")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="profile">
           <ProfileForm key={`profile-${school.version}`} school={school} />
@@ -413,6 +417,9 @@ export default function SettingsPage() {
             key={`policies-${settings.version}`}
             settings={settings}
           />
+        </TabsContent>
+        <TabsContent value="storage">
+          <StoragePanel quotaBytes={settings.storageQuotaBytes} />
         </TabsContent>
       </Tabs>
     </div>

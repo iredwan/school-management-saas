@@ -56,6 +56,26 @@ test("settings and users: profile/policies, invite → accept, role change, susp
     "48",
   );
 
+  // --- P6-07: FileDropzone upload through the Storage tab -----------------
+  await page.getByRole("tab", { name: "Storage" }).click();
+  const dropzone = page.getByTestId("file-dropzone");
+  await expect(dropzone).toHaveAttribute("data-state", "idle");
+  // 1x1 PNG — the server runs the sharp pipeline and answers ready.
+  await page.getByTestId("file-dropzone-input").setInputFiles({
+    name: "e2e-doc.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(dropzone).toHaveAttribute("data-state", "ready");
+  await expect(page.getByText("e2e-doc.png")).toBeVisible();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Remove this file?")).toBeVisible();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(dropzone).toHaveAttribute("data-state", "idle");
+
   // --- /app/users: invite, accept, role change, suspend --------------------
   await page.goto("/app/users");
   await expect(
