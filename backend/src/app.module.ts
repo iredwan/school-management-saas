@@ -18,6 +18,7 @@ import { SessionGuard } from "./modules/auth/guards/session.guard.js";
 import { VerifiedEmailGuard } from "./modules/auth/guards/verified-email.guard.js";
 import { MailModule } from "./modules/mail/mail.module.js";
 import { SchoolsModule } from "./modules/schools/schools.module.js";
+import { StudentsModule } from "./modules/students/students.module.js";
 import { FilesModule } from "./modules/files/files.module.js";
 import { MembershipsModule } from "./modules/memberships/memberships.module.js";
 import { InvitationsModule } from "./modules/memberships/invitations.module.js";
@@ -37,6 +38,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     AuthModule,
     SchoolsModule,
     AcademicsModule,
+    StudentsModule,
     MembershipsModule,
     InvitationsModule,
     FilesModule,
