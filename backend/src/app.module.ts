@@ -11,6 +11,7 @@ import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { HealthService } from "./health/health.service.js";
 import { AcademicsModule } from "./modules/academics/academics.module.js";
+import { AdmissionsModule } from "./modules/admissions/admissions.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { CsrfGuard } from "./modules/auth/guards/csrf.guard.js";
 import { PermissionGuard } from "./modules/auth/guards/permission.guard.js";
@@ -39,6 +40,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     AuthModule,
     SchoolsModule,
     AcademicsModule,
+    AdmissionsModule,
     StudentsModule,
     TeachersModule,
     MembershipsModule,
