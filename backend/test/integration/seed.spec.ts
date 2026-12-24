@@ -69,6 +69,10 @@ const emptySummary: SeedSummary = {
   schoolsCreated: 0,
   settingsCreated: 0,
   membershipsCreated: 0,
+  academicYearsCreated: 0,
+  classesCreated: 0,
+  sectionsCreated: 0,
+  subjectsCreated: 0,
 };
 
 beforeAll(async () => {
@@ -90,6 +94,11 @@ describe("P1-10: seedDatabase (sms_app with forced RLS)", () => {
       schoolsCreated: 2,
       settingsCreated: 2,
       membershipsCreated: 6,
+      // P7: per school one current academic year, 3 classes x 2 sections, 3 subjects.
+      academicYearsCreated: 2,
+      classesCreated: 6,
+      sectionsCreated: 12,
+      subjectsCreated: 6,
     });
   });
 
@@ -136,6 +145,37 @@ describe("P1-10: seedDatabase (sms_app with forced RLS)", () => {
             membership.status === "active" && membership.schoolId === row?.id,
         ),
       ).toBe(true);
+    }
+  });
+
+  it("seeds the academic structure per school (current year, 3 classes x 2 sections, subjects)", async () => {
+    const platform = service.forTenant({ platformMode: true });
+    for (const school of dataset.schools) {
+      const row = await platform.school.findUnique({
+        where: { slug: school.slug },
+      });
+      const ctx = { schoolId: row?.id ?? "", userId: "" };
+      const years = await service.forTenant(ctx).academicYear.findMany();
+      expect(years).toHaveLength(1);
+      expect(years[0]?.isCurrent).toBe(true);
+      expect(years[0]?.status).toBe("active");
+
+      const classes = await service.forTenant(ctx).class.findMany({
+        orderBy: { sortOrder: "asc" },
+      });
+      expect(classes.map((classRow) => classRow.code)).toEqual([
+        "C6",
+        "C7",
+        "C8",
+      ]);
+      const sections = await service.forTenant(ctx).section.findMany();
+      expect(sections).toHaveLength(6);
+      const subjects = await service.forTenant(ctx).subject.findMany();
+      expect(subjects.map((subject) => subject.code).sort()).toEqual([
+        "BAN",
+        "ENG",
+        "MATH",
+      ]);
     }
   });
 
@@ -204,5 +244,9 @@ describe("P1-10: seedDatabase (sms_app with forced RLS)", () => {
     expect(await noContext.school.findMany()).toEqual([]);
     expect(await noContext.schoolSetting.findMany()).toEqual([]);
     expect(await noContext.schoolMembership.findMany()).toEqual([]);
+    expect(await noContext.academicYear.findMany()).toEqual([]);
+    expect(await noContext.class.findMany()).toEqual([]);
+    expect(await noContext.section.findMany()).toEqual([]);
+    expect(await noContext.subject.findMany()).toEqual([]);
   });
 });

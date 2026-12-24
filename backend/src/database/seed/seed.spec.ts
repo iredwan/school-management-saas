@@ -40,6 +40,25 @@ describe("P1-10: seed dataset (05_Schema §9)", () => {
     }
   });
 
+  it("defines the P7 academic structure for both tenants (3 classes x 2 sections)", () => {
+    for (const school of SEED_DATA.schools) {
+      const { academicYear, classes, subjects } = school.academic;
+      expect(academicYear.startsOn < academicYear.endsOn).toBe(true);
+      expect(classes).toHaveLength(3);
+      for (const classRow of classes) {
+        expect(classRow.sections).toHaveLength(2);
+        expect(classRow.sections.every((section) => section.capacity > 0)).toBe(
+          true,
+        );
+      }
+      expect(new Set(classes.map((classRow) => classRow.code)).size).toBe(3);
+      expect(subjects.length).toBeGreaterThan(0);
+      expect(new Set(subjects.map((subject) => subject.code)).size).toBe(
+        subjects.length,
+      );
+    }
+  });
+
   it("uses slugs matching the schools CHECK (^[a-z0-9-]{3,63}$)", () => {
     for (const school of SEED_DATA.schools) {
       expect(school.slug).toMatch(/^[a-z0-9-]{3,63}$/);

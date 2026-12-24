@@ -1,7 +1,12 @@
-import type { role_key } from "../../generated/prisma/client.js";
+import type { Prisma, role_key } from "../../generated/prisma/client.js";
 import type { PrismaService } from "../prisma.service.js";
 import { setTenantContext } from "../tenant-raw.js";
-import { SEED_DATA, type SeedDataset, type SeedUser } from "./seed-data.js";
+import {
+  SEED_DATA,
+  type SeedAcademicStructure,
+  type SeedDataset,
+  type SeedUser,
+} from "./seed-data.js";
 
 /**
  * Seed script logic (P1-10, 05_Schema.md §9). Dev/test only: the CLI entry
@@ -26,6 +31,10 @@ export interface SeedSummary {
   readonly schoolsCreated: number;
   readonly settingsCreated: number;
   readonly membershipsCreated: number;
+  readonly academicYearsCreated: number;
+  readonly classesCreated: number;
+  readonly sectionsCreated: number;
+  readonly subjectsCreated: number;
 }
 
 /** Refuses production (05_Schema §9, TRD §9). */
@@ -51,6 +60,89 @@ export async function seedDatabase(
     schoolsCreated: 0,
     settingsCreated: 0,
     membershipsCreated: 0,
+    academicYearsCreated: 0,
+    classesCreated: 0,
+    sectionsCreated: 0,
+    subjectsCreated: 0,
+  };
+
+  // P7: the §9 academic structure per tenant — current academic year,
+  // 3 classes x 2 sections, subjects. Idempotent by the natural unique keys.
+  const ensureAcademics = async (
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    academic: SeedAcademicStructure,
+  ): Promise<void> => {
+    const year = await tx.academicYear.findUnique({
+      where: {
+        schoolId_name: { schoolId, name: academic.academicYear.name },
+      },
+    });
+    if (!year) {
+      await tx.academicYear.create({
+        data: {
+          schoolId,
+          name: academic.academicYear.name,
+          startsOn: new Date(`${academic.academicYear.startsOn}T00:00:00Z`),
+          endsOn: new Date(`${academic.academicYear.endsOn}T00:00:00Z`),
+          status: "active",
+          isCurrent: true,
+        },
+      });
+      counts.academicYearsCreated += 1;
+    }
+
+    for (const seedClass of academic.classes) {
+      const existingClass = await tx.class.findUnique({
+        where: { schoolId_code: { schoolId, code: seedClass.code } },
+      });
+      const classRow =
+        existingClass ??
+        (await tx.class.create({
+          data: {
+            schoolId,
+            name: seedClass.name,
+            code: seedClass.code,
+            sortOrder: seedClass.sortOrder,
+          },
+        }));
+      if (!existingClass) counts.classesCreated += 1;
+
+      for (const section of seedClass.sections) {
+        const existingSection = await tx.section.findUnique({
+          where: {
+            schoolId_classId_name: {
+              schoolId,
+              classId: classRow.id,
+              name: section.name,
+            },
+          },
+        });
+        if (!existingSection) {
+          await tx.section.create({
+            data: {
+              schoolId,
+              classId: classRow.id,
+              name: section.name,
+              capacity: section.capacity,
+            },
+          });
+          counts.sectionsCreated += 1;
+        }
+      }
+    }
+
+    for (const subject of academic.subjects) {
+      const existingSubject = await tx.subject.findUnique({
+        where: { schoolId_code: { schoolId, code: subject.code } },
+      });
+      if (!existingSubject) {
+        await tx.subject.create({
+          data: { schoolId, name: subject.name, code: subject.code },
+        });
+        counts.subjectsCreated += 1;
+      }
+    }
   };
 
   const ensureUser = async (user: SeedUser): Promise<string> => {
@@ -141,6 +233,8 @@ export async function seedDatabase(
             });
             counts.membershipsCreated += 1;
           }
+
+          await ensureAcademics(tx, created.id, school.academic);
         },
       );
       continue;
@@ -178,6 +272,7 @@ export async function seedDatabase(
             counts.membershipsCreated += 1;
           }
         }
+        await ensureAcademics(tx, existing.id, school.academic);
       },
     );
   }

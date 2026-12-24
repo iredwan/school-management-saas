@@ -7,11 +7,11 @@ import type { platform_role, role_key } from "../../generated/prisma/client.js";
  * same emails/slugs and creates nothing. Emails use the reserved `.test` TLD
  * and contain no real personal data.
  *
- * Scope: account/tenant scaffolding that the P1 schema can hold today — one
- * Super Admin and two tenants (A, B) with admin/teacher/accountant members.
- * The remaining §9 fixtures land with their tables: password credentials
- * (P3-03), current academic year + classes/sections (P7), students (P8),
- * default grading scale (P11), invoices/payments (P10).
+ * Scope: one Super Admin, two tenants (A, B) with
+ * admin/teacher/accountant members, and the P7 academic structure (current
+ * academic year, 3 classes x 2 sections, 3 subjects) per school. The remaining
+ * §9 fixtures land with their tables: password credentials (P3-03), students
+ * (P8), default grading scale (P11), invoices/payments (P10).
  */
 export interface SeedUser {
   readonly email: string;
@@ -25,6 +25,36 @@ export interface SeedMembership {
   readonly user: SeedUser;
 }
 
+export interface SeedSection {
+  readonly name: string;
+  readonly capacity: number;
+}
+
+export interface SeedClass {
+  readonly name: string;
+  readonly code: string;
+  readonly sortOrder: number;
+  readonly sections: readonly SeedSection[];
+}
+
+export interface SeedSubject {
+  readonly name: string;
+  readonly code: string;
+}
+
+export interface SeedAcademicYear {
+  readonly name: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+}
+
+/** 05_Schema §9: a current academic year, 3 classes x 2 sections, subjects. */
+export interface SeedAcademicStructure {
+  readonly academicYear: SeedAcademicYear;
+  readonly classes: readonly SeedClass[];
+  readonly subjects: readonly SeedSubject[];
+}
+
 export interface SeedSchool {
   readonly name: string;
   readonly slug: string;
@@ -32,12 +62,56 @@ export interface SeedSchool {
   readonly locale: "bn" | "en";
   readonly currency: string;
   readonly memberships: readonly SeedMembership[];
+  readonly academic: SeedAcademicStructure;
 }
 
 export interface SeedDataset {
   readonly superAdmin: SeedUser;
   readonly schools: readonly SeedSchool[];
 }
+
+/** Shared deterministic academic structure for every seeded tenant. */
+export const SEED_ACADEMIC_STRUCTURE: SeedAcademicStructure = {
+  academicYear: {
+    name: "2026",
+    startsOn: "2026-01-01",
+    endsOn: "2026-12-31",
+  },
+  classes: [
+    {
+      name: "Class 6",
+      code: "C6",
+      sortOrder: 10,
+      sections: [
+        { name: "A", capacity: 40 },
+        { name: "B", capacity: 40 },
+      ],
+    },
+    {
+      name: "Class 7",
+      code: "C7",
+      sortOrder: 20,
+      sections: [
+        { name: "A", capacity: 40 },
+        { name: "B", capacity: 40 },
+      ],
+    },
+    {
+      name: "Class 8",
+      code: "C8",
+      sortOrder: 30,
+      sections: [
+        { name: "A", capacity: 40 },
+        { name: "B", capacity: 40 },
+      ],
+    },
+  ],
+  subjects: [
+    { name: "Bangla", code: "BAN" },
+    { name: "English", code: "ENG" },
+    { name: "Mathematics", code: "MATH" },
+  ],
+};
 
 function schoolMembers(
   key: "a" | "b",
@@ -86,6 +160,7 @@ export const SEED_DATA: SeedDataset = {
       locale: "bn",
       currency: "BDT",
       memberships: schoolMembers("a", "Seed School A"),
+      academic: SEED_ACADEMIC_STRUCTURE,
     },
     {
       name: "Seed School B",
@@ -94,6 +169,7 @@ export const SEED_DATA: SeedDataset = {
       locale: "bn",
       currency: "BDT",
       memberships: schoolMembers("b", "Seed School B"),
+      academic: SEED_ACADEMIC_STRUCTURE,
     },
   ],
 };

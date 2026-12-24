@@ -73,7 +73,7 @@ ADMIN_PASSWORD='<strong-password>' npm run admin:create -w backend -- --email ad
 
 Prints the TOTP `otpauth://` URI and 10 single-use recovery codes **once** — add the secret to an authenticator app and store the codes safely. The first valid TOTP code at login confirms the enrolment; a recovery code can be used instead of a TOTP code. The password is read from `ADMIN_PASSWORD` (never from argv). The command refuses an already-registered email and writes a `platform.admin_create` audit row.
 
-Creates (idempotently — a second run prints "already seeded" and changes nothing) one Super Admin (`super.admin@seed.example.test`), two active schools (`seed-school-a`, `seed-school-b`) with their settings, and an admin/teacher/accountant membership per school. The remaining `05_Schema.md` §9 fixtures land with their tables: password credentials (P3-03), academic year/classes/sections (P7), students (P8), invoices/payments (P10), grading scale (P11).
+Creates (idempotently — a second run prints "already seeded" and changes nothing) one Super Admin (`super.admin@seed.example.test`), two active schools (`seed-school-a`, `seed-school-b`) with their settings, an admin/teacher/accountant membership per school, and the academic structure (current academic year 2026, 3 classes × 2 sections, 3 subjects) per school. The remaining `05_Schema.md` §9 fixtures land with their tables: password credentials (P3-03), students (P8), invoices/payments (P10), grading scale (P11).
 
 **Run the dev servers (two terminals):**
 
