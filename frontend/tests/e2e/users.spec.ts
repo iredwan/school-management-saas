@@ -632,3 +632,100 @@ test("admissions approve into a student and promotions preview → execute (P8-1
     page.getByRole("heading", { name: /4 · Results/ }),
   ).toBeVisible();
 });
+
+test("attendance: take → mark all present → exception → save → finalize at 360 px (P9-04)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  await page.setViewportSize({ width: 360, height: 780 });
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  // P8-10 promoted the earlier students, so the current year's section has no
+  // active enrollment any more: enroll one student for this flow.
+  await page.goto("/app/students/new");
+  const attendanceStudent = `Attendance Student ${Date.now()}`;
+  await page.getByLabel("Full name").fill(attendanceStudent);
+  await page.getByRole("combobox", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2026" }).click();
+  await page.getByRole("combobox", { name: "Class", exact: true }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByRole("combobox", { name: "Section" }).click();
+  await page.getByRole("option", { name: /^A/ }).first().click();
+  await page.getByLabel("Roll number").fill("7");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/app\/students\/[0-9a-f-]+$/);
+
+  await page.goto("/app/attendance");
+  await expect(page.getByRole("heading", { name: "Attendance" })).toBeVisible();
+  await page.getByRole("link", { name: "Take attendance" }).first().click();
+  await expect(page).toHaveURL(/\/app\/attendance\/take$/);
+  await expect(
+    page.getByRole("heading", { name: "Take attendance" }),
+  ).toBeVisible();
+
+  // Step 1: the current academic year (2026), Class 6, section A from P7-03.
+  await page.getByRole("combobox", { name: "Class", exact: true }).click();
+  await page.getByRole("option", { name: /Class 6/ }).click();
+  await page.getByRole("combobox", { name: "Section" }).click();
+  await page.getByRole("option", { name: "A", exact: true }).click();
+
+  // Timing starts when the roster is requested (P9-04 acceptance: < 60 s).
+  const startedAt = Date.now();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "2. Mark the students" }),
+  ).toBeVisible();
+
+  // Mark all present, then tap a single exception.
+  await page.getByRole("button", { name: "Mark all present" }).click();
+  const firstStudent = page.getByRole("listitem").first();
+  await expect(firstStudent).toBeVisible();
+  await firstStudent.getByRole("button", { name: "Absent" }).click();
+  await expect(
+    firstStudent.getByRole("button", { name: "Absent", pressed: true }),
+  ).toBeVisible();
+  // The live count bar reflects the exception immediately.
+  await expect(page.getByText(/Absent 1/)).toBeVisible();
+
+  // 44 px touch targets on the segmented control.
+  const target = await firstStudent
+    .getByRole("button", { name: "Present" })
+    .boundingBox();
+  expect(target?.height ?? 0).toBeGreaterThanOrEqual(43);
+  expect(target?.width ?? 0).toBeGreaterThanOrEqual(43);
+
+  // Save the draft, then finalize through the confirm dialog.
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Attendance saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Finalize", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Finalize", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/app\/attendance\/sessions\/[0-9a-f-]+$/);
+  const elapsedMs = Date.now() - startedAt;
+  await expect(page.getByText("Finalized", { exact: true })).toBeVisible();
+  expect(elapsedMs).toBeLessThan(60_000);
+
+  // Log the flow timing (acceptance: <60 s flow timing logged).
+  mkdirSync("test-results", { recursive: true });
+  writeFileSync(
+    "test-results/p9-attendance-timing.json",
+    JSON.stringify({ flowMs: elapsedMs, viewport: "360x780" }),
+    "utf8",
+  );
+  console.log(`P9-04 attendance flow (360 px): ${elapsedMs} ms`);
+
+  // The list shows the finalized session.
+  await page.goto("/app/attendance");
+  await expect(
+    page.getByRole("row", { name: /Class 6.*Finalized/ }),
+  ).toBeVisible();
+});

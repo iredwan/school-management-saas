@@ -64,6 +64,10 @@
     "./promotions": {
       "types": "./dist/promotions/index.d.ts",
       "import": "./dist/promotions/index.js"
+    },
+    "./attendance": {
+      "types": "./dist/attendance/index.d.ts",
+      "import": "./dist/attendance/index.js"
     }
   },
   "scripts": {

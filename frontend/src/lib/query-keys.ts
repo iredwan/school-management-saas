@@ -22,4 +22,9 @@ export const queryKeys = {
   teacherAssignments: (id: string) => ["teachers", "assignments", id] as const,
   admissions: (query: object = {}) => ["admissions", "list", query] as const,
   admission: (id: string) => ["admissions", "detail", id] as const,
+  attendanceSessions: (query: object = {}) =>
+    ["attendance", "sessions", query] as const,
+  attendanceSession: (id: string) => ["attendance", "session", id] as const,
+  attendanceSummary: (query: object = {}) =>
+    ["attendance", "summary", query] as const,
 };
