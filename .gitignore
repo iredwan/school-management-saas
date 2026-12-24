@@ -15,6 +15,9 @@ next-env.d.ts
 # Private local file storage (never commit user files)
 storage-private/
 
+# Generated at build time from node_modules (P6-07: self-hosted image-compression worker script)
+frontend/public/vendor/
+
 # Environment / secrets
 .env
 .env.*

@@ -30,6 +30,8 @@ export default tseslint.config(
       "**/coverage/**",
       "backend/src/generated/**",
       "storage-private/**",
+      // Generated at build time from node_modules (P6-07 follow-up).
+      "frontend/public/vendor/**",
     ],
   },
   js.configs.recommended,

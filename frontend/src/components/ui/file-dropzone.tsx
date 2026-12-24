@@ -80,6 +80,19 @@ export function formatBytes(bytes: number): string {
   return `${value >= 10 || index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`;
 }
 
+/**
+ * Same-origin path of the self-hosted compression script. The file is copied
+ * from node_modules at build time (`scripts/copy-image-compression.mjs`), so
+ * it always matches the installed package version — no CDN request.
+ */
+export const IMAGE_COMPRESSION_VENDOR_PATH =
+  "/vendor/browser-image-compression.js";
+
+/** Absolute same-origin URL passed to the library's worker as `libURL`. */
+export function imageCompressionLibUrl(): string {
+  return new URL(IMAGE_COMPRESSION_VENDOR_PATH, window.location.origin).href;
+}
+
 /** Client-side image compression (AppFlow §6 "Compressing"). */
 export async function compressImageFile(file: File): Promise<File> {
   const outputType = IMAGE_MIME_TYPES.includes(file.type)
@@ -88,9 +101,10 @@ export async function compressImageFile(file: File): Promise<File> {
   const compressed = await imageCompression(file, {
     maxSizeMB: 2,
     maxWidthOrHeight: IMAGE_MAX_DIMENSION,
-    // No CDN in the MVP: the library's web worker imports its script from a
-    // public CDN, so compression runs on the main thread instead.
-    useWebWorker: false,
+    // Compression runs in the library's web worker; it imports its script from
+    // `libURL` — our same-origin copy (never a public CDN).
+    useWebWorker: true,
+    libURL: imageCompressionLibUrl(),
     fileType: outputType,
     initialQuality: 0.82,
   });

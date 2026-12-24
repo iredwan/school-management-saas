@@ -67,4 +67,10 @@ describe("proxy.ts route pre-guard", () => {
     expect(dev).toContain("http://api.test");
     expect(prod).toContain("strict-dynamic");
   });
+
+  it("allows the blob: compression worker but no remote worker scripts (P6-07)", () => {
+    const prod = buildCsp("n1", { dev: false, apiOrigin: "http://api.test" });
+    expect(prod).toContain("worker-src 'self' blob:");
+    expect(prod).not.toMatch(/worker-src[^;]*(?:https?:|\*)/);
+  });
 });

@@ -19,6 +19,62 @@ test("settings and users: profile/policies, invite → accept, role change, susp
   browser,
 }) => {
   await useEnglishLocale(page, BASE_URL);
+
+  // P6-07 follow-up: prove the compression worker runs from our self-hosted
+  // script (no CDN request) and never falls back to the main thread.
+  const externalRequests: string[] = [];
+  const vendorRequests: string[] = [];
+  const cspViolations: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (!url.startsWith("http://") && !url.startsWith("https://")) return;
+    // blob:/data: URLs are same-origin resources created by the page.
+    if (url.endsWith("/vendor/browser-image-compression.js")) {
+      vendorRequests.push(url);
+    }
+    const host = new URL(url).hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") {
+      externalRequests.push(url);
+    }
+  });
+  page.on("console", (message) => {
+    if (/content security policy|refused to/i.test(message.text())) {
+      cspViolations.push(message.text());
+    }
+  });
+  await page.addInitScript(() => {
+    const tracked = window as unknown as {
+      __smsWorkerUrls: string[];
+      __smsWorkerEvents: Array<Record<string, unknown>>;
+      Worker: typeof Worker;
+    };
+    tracked.__smsWorkerUrls = [];
+    tracked.__smsWorkerEvents = [];
+    const NativeWorker = tracked.Worker;
+    const TrackedWorker = function (
+      this: unknown,
+      url: string | URL,
+      options?: WorkerOptions,
+    ): Worker {
+      tracked.__smsWorkerUrls.push(String(url));
+      const worker = new NativeWorker(url, options);
+      worker.addEventListener("message", (event: MessageEvent) => {
+        const data = event.data as Record<string, unknown> | null;
+        if (data === null || typeof data !== "object") return;
+        if ("progress" in data) {
+          tracked.__smsWorkerEvents.push({ type: "progress" });
+        } else if ("file" in data && data.file !== undefined) {
+          tracked.__smsWorkerEvents.push({ type: "file" });
+        } else if ("error" in data) {
+          tracked.__smsWorkerEvents.push({ type: "error" });
+        }
+      });
+      return worker;
+    };
+    TrackedWorker.prototype = NativeWorker.prototype;
+    tracked.Worker = TrackedWorker as unknown as typeof Worker;
+  });
+
   const stamp = Date.now();
   const adminEmail = `e2e.users.admin.${stamp}@example.test`;
   const inviteeEmail = `e2e.users.invitee.${stamp}@example.test`;
@@ -71,6 +127,29 @@ test("settings and users: profile/policies, invite → accept, role change, susp
   });
   await expect(dropzone).toHaveAttribute("data-state", "ready");
   await expect(dropzone.getByText("e2e-doc.png")).toBeVisible();
+
+  // The compression ran in a blob: worker that imported our same-origin
+  // vendor script (it posted the compressed file back, no error message).
+  const workerInfo = await page.evaluate(() => {
+    const tracked = window as unknown as {
+      __smsWorkerUrls: string[];
+      __smsWorkerEvents: Array<{ type: string }>;
+    };
+    return {
+      urls: tracked.__smsWorkerUrls,
+      events: tracked.__smsWorkerEvents.map((event) => event.type),
+    };
+  });
+  expect(workerInfo.urls).toHaveLength(1);
+  expect(workerInfo.urls[0]).toMatch(/^blob:/);
+  expect(workerInfo.events).toContain("file");
+  expect(workerInfo.events).not.toContain("error");
+  expect(vendorRequests).toContain(
+    "http://localhost:3000/vendor/browser-image-compression.js",
+  );
+  expect(cspViolations).toEqual([]);
+  expect(externalRequests).toEqual([]);
+
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("Remove this file?")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();

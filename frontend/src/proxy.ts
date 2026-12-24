@@ -51,6 +51,9 @@ export function buildCsp(
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
+    // FileDropzone's image-compression worker is created from a blob: URL
+    // (P6-07); the worker then imports its script from 'self'.
+    "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
