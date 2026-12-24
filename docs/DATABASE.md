@@ -62,12 +62,12 @@ asserted by `backend/test/integration/roles-grants.spec.ts` and `rls.spec.ts`.
 | Extensions `btree_gist`, `pg_trgm` | 2 | `20261123000000_init_extensions_and_functions` (P1-01) | exclusion constraints, fuzzy search indexes (future tables) |
 | `EXCLUDE` constraints | 1 | P7-01 (`academic_years_no_overlap`) | academic-year date ranges cannot overlap inside a school (US-010) |
 | Schema `app` + 9 functions | 10 | P1-01 (`current_school_id`, `current_user_id`, `platform_mode`, `set_updated_at`, `deny_mutation`), P1-04 (`next_number`), P1-07 (`apply_tenant_isolation`), P2-13 (`purge_expired`), P5-04 (`find_invitation`) | RLS context readers, timestamp trigger, audit immutability, per-school sequences, RLS helper, expired-row housekeeping |
-| `CHECK` constraints | 46 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs), P6-01 (file_assets, file_asset_variants), P7-01 (academic_years, sections), P8-01 (students, guardians, student_enrollments, teachers, admission_applications, promotion_runs), P10-01 (fee_structures, student_invoices, payments, payment_allocations), P11-01 (grading_scale_bands, exams, exam_subjects, exam_marks, result_corrections) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape, date range, positive capacity/roll, teacher status domain, rejection note, promotion status domain, discount ≤ due, waiver/void reasons, verifier rule, band percent range, exam dates, max/pass marks, marks ≥ 0, present requires marks, correction reason length |
-| Partial indexes | 18 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`), P6-01 (`file_assets_school_linked_idx`, `file_assets_orphan_idx`), P7-01 (`academic_years_one_current_key`), P8-01 (`student_guardians_one_primary_key`, `student_enrollments_active_year_key`, `student_enrollments_section_roll_key`, `teachers_school_user_key`, `admission_applications_student_key`, `promotion_runs_idempotency_key`) · P9-01 (`attendance_sessions_unique_slot_key` — `NULLS NOT DISTINCT`), P11-01 (`grading_scales_one_default_key`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions, one current academic year, one primary guardian, one active enrollment per year, unique roll per section, one teacher profile per user, one student per approved application, one run per idempotency key |
+| `CHECK` constraints | 49 | P1-03 (users, oauth_accounts, email OTP), P1-04 (schools, school_settings, user_invitations), P1-06 (audit_logs), P6-01 (file_assets, file_asset_variants), P7-01 (academic_years, sections), P8-01 (students, guardians, student_enrollments, teachers, admission_applications, promotion_runs), P10-01 (fee_structures, student_invoices, payments, payment_allocations), P11-01 (grading_scale_bands, exams, exam_subjects, exam_marks, result_corrections) | lower-case emails, name/slug/locale formats, attendance window, audit action/summary shape, date range, positive capacity/roll, teacher status domain, rejection note, promotion status domain, discount ≤ due, waiver/void reasons, verifier rule, band percent range, exam dates, max/pass marks, marks ≥ 0, present requires marks, correction reason length |
+| Partial indexes | 19 | P1-03 (`users_platform_role_idx`, `auth_sessions_user_active_idx`, `email_verification_otps_user_active_key`), P1-04 (`user_invitations_school_email_pending_key`), P6-01 (`file_assets_school_linked_idx`, `file_assets_orphan_idx`), P7-01 (`academic_years_one_current_key`), P8-01 (`student_guardians_one_primary_key`, `student_enrollments_active_year_key`, `student_enrollments_section_roll_key`, `teachers_school_user_key`, `admission_applications_student_key`, `promotion_runs_idempotency_key`) · P9-01 (`attendance_sessions_unique_slot_key` — `NULLS NOT DISTINCT`), P11-01 (`grading_scales_one_default_key`), P12-01 (`notices_feed_idx`) | one active OTP per user, one pending invitation per school+email, Super Admin lookup, active sessions, one current academic year, one primary guardian, one active enrollment per year, unique roll per section, one teacher profile per user, one student per approved application, one run per idempotency key |
 | Trigram / expression indexes (P8-01) | 7 | P8-01 (`students_full_name_trgm_idx`, `students_student_code_trgm_idx`, `students_duplicate_idx`, `guardians_full_name_trgm_idx`, `teachers_full_name_trgm_idx`, `admission_applications_applicant_name_trgm_idx`, `teacher_assignments_unique_scope_key`) | pg_trgm search indexes (Business Spec §7.3 student/teacher search), duplicate-suspect index, `NULLS NOT DISTINCT` assignment scope |
-| Triggers | 48 | P1-03/P1-04/P1-06/P6-01/P7-01/P8-01/P9-01/P10-01/P11-01 (`*_set_updated_at`, 47 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`), P11-01 (`exam_marks_max_check`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role; marks ≤ max + published-marks lock (`app.allow_published_correction = 'on'` opt-in) |
+| Triggers | 50 | P1-03/P1-04/P1-06/P6-01/P7-01/P8-01/P9-01/P10-01/P11-01 (`*_set_updated_at`, 47 tables with `updated_at`), P1-06 (`audit_logs_deny_mutation`), P11-01 (`exam_marks_max_check`) | maintain `updated_at`; block UPDATE/DELETE on `audit_logs` for every role; marks ≤ max + published-marks lock (`app.allow_published_correction = 'on'` opt-in) |
 | Views | 2 | P10-01 (`invoice_balances`, `payment_unallocated`) | server-computed payable/paid/outstanding and unallocated credit (05_Schema §4) |
-| RLS flags + policies | 38 tables / 79 policies | P1-07, P2-13, P6-01, P7-01, P8-01, P9-01, P10-01, P11-01 | `tenant_isolation` + `platform_read` for the standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
+| RLS flags + policies | 41 tables / 85 policies | P1-07, P2-13, P6-01, P7-01, P8-01, P9-01, P10-01, P11-01 | `tenant_isolation` + `platform_read` for the standard tenant tables (plus `idempotency_keys.purge_expired` DELETE for already-expired rows only — P2-13); special policies for `schools`, `school_memberships`, `audit_logs` (05_Schema §2.3) |
 
 Deferred custom objects (add them here when their migration lands): trigram GIN indexes on the new
 search tables (none added by P11).
@@ -162,6 +162,11 @@ check:public.exam_marks.exam_marks_marks_obtained_non_negative_check
 check:public.exam_marks.exam_marks_present_requires_marks_check
 check:public.result_corrections.result_corrections_reason_length_check
 
+# CHECK constraints (P12-01)
+check:public.notices.notices_title_length_check
+check:public.notices.notices_body_not_blank_check
+check:public.notice_audience.notice_audience_exactly_one_target_check
+
 # EXCLUDE constraints (P7-01, P11-01)
 exclusion:public.academic_years.academic_years_no_overlap
 exclusion:public.grading_scale_bands.grading_scale_bands_no_overlap
@@ -190,6 +195,8 @@ index:public.payment_allocations_invoice_active_idx
 index:public.payments_reference_idx
 # exams & results (P11-01)
 index:public.grading_scales_one_default_key
+# notices (P12-01)
+index:public.notices_feed_idx
 
 # updated_at triggers (P1-03)
 trigger:public.users.users_set_updated_at
@@ -249,6 +256,10 @@ trigger:public.exam_results.exam_results_set_updated_at
 trigger:public.result_corrections.result_corrections_set_updated_at
 trigger:public.exam_marks.exam_marks_max_check
 
+# updated_at triggers (P12-01)
+trigger:public.notices.notices_set_updated_at
+trigger:public.notice_audience.notice_audience_set_updated_at
+
 # RLS flags: RLS enabled + forced (P1-07)
 rls:public.school_settings
 rls:public.user_invitations
@@ -288,6 +299,9 @@ rls:public.exam_subjects
 rls:public.exam_marks
 rls:public.exam_results
 rls:public.result_corrections
+rls:public.notices
+rls:public.notice_audience
+rls:public.notice_reads
 
 # RLS policies — standard §2.2 set (P1-07)
 policy:public.school_settings.tenant_isolation
@@ -361,6 +375,12 @@ policy:public.exam_results.tenant_isolation
 policy:public.exam_results.platform_read
 policy:public.result_corrections.tenant_isolation
 policy:public.result_corrections.platform_read
+policy:public.notices.tenant_isolation
+policy:public.notices.platform_read
+policy:public.notice_audience.tenant_isolation
+policy:public.notice_audience.platform_read
+policy:public.notice_reads.tenant_isolation
+policy:public.notice_reads.platform_read
 # RLS policies — special §2.3 sets (P1-07)
 policy:public.schools.tenant_isolation
 policy:public.schools.tenant_insert

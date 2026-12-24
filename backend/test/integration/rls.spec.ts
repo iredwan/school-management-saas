@@ -127,6 +127,9 @@ const TENANT_TABLES = [
   { table: "grading_scales", col: "school_id" },
   { table: "guardians", col: "school_id" },
   { table: "idempotency_keys", col: "school_id" },
+  { table: "notice_audience", col: "school_id" },
+  { table: "notice_reads", col: "school_id" },
+  { table: "notices", col: "school_id" },
   { table: "number_sequences", col: "school_id" },
   { table: "payment_allocations", col: "school_id" },
   { table: "payments", col: "school_id" },
@@ -575,6 +578,29 @@ beforeAll(async () => {
         seed.userId,
       ],
     );
+
+    // P12-01: one notice, audience target and read receipt per school
+    // (05_Schema §3.9).
+    const noticeRow = await ownerQ<{ id: string }>(
+      seed.ctx,
+      `INSERT INTO notices
+         (school_id, title, body, status, audience_type, published_at, published_by, created_by)
+       VALUES ($1, 'RLS Notice', 'Body text', 'published', 'roles', now(), $2, $2)
+       RETURNING id`,
+      [seed.schoolId, seed.userId],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO notice_audience (school_id, notice_id, role)
+       VALUES ($1, $2, 'teacher')`,
+      [seed.schoolId, noticeRow[0].id],
+    );
+    await ownerQ(
+      seed.ctx,
+      `INSERT INTO notice_reads (school_id, notice_id, user_id)
+       VALUES ($1, $2, $3)`,
+      [seed.schoolId, noticeRow[0].id, seed.userId],
+    );
   }
 
   await ownerQ(
@@ -700,6 +726,9 @@ describe("§2.4 #1 — every tenant table has RLS enabled + forced and a policy"
       "exam_marks",
       "exam_results",
       "result_corrections",
+      "notices",
+      "notice_audience",
+      "notice_reads",
     ]) {
       expect(byTable.get(table), table).toEqual([
         "platform_read:SELECT",

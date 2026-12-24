@@ -173,6 +173,19 @@ export const fileKindValues = [
 export type FileKind = (typeof fileKindValues)[number];
 export const fileKindSchema = z.enum(fileKindValues);
 
+export const noticeStatusValues = [
+  "draft",
+  "scheduled",
+  "published",
+  "archived",
+] as const;
+export type NoticeStatus = (typeof noticeStatusValues)[number];
+export const noticeStatusSchema = z.enum(noticeStatusValues);
+
+export const noticeAudienceTypeValues = ["all", "roles", "classes"] as const;
+export type NoticeAudienceType = (typeof noticeAudienceTypeValues)[number];
+export const noticeAudienceTypeSchema = z.enum(noticeAudienceTypeValues);
+
 export const dbEnumValues = {
   school_status: schoolStatusValues,
   user_status: userStatusValues,
@@ -196,6 +209,8 @@ export const dbEnumValues = {
   export_status: exportStatusValues,
   file_status: fileStatusValues,
   file_kind: fileKindValues,
+  notice_status: noticeStatusValues,
+  notice_audience_type: noticeAudienceTypeValues,
 } as const;
 
 export type DbEnumName = keyof typeof dbEnumValues;
