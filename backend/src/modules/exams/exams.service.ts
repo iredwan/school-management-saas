@@ -11,6 +11,11 @@ import type {
   GradingBandInput,
   GradingScale,
   GradingScaleList,
+  MarkRow,
+  MarksGrid,
+  Role,
+  SaveMarksInput,
+  SaveMarksResult,
   UpdateExamInput,
   UpdateExamStatusInput,
   UpdateGradingScaleInput,
@@ -34,11 +39,13 @@ import { compareDecimal, normalizeDecimal } from "./decimals.js";
 import {
   ExamsRepository,
   type ExamRow,
+  type MarkRow as MarkRowRecord,
   type ScaleRow,
 } from "./exams.repository.js";
 
 export interface ExamsCaller {
   readonly userId: string;
+  readonly role?: Role | undefined;
 }
 
 /**
@@ -115,6 +122,21 @@ function toExam(row: ExamRow): Exam {
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toMarkRow(row: MarkRowRecord): MarkRow {
+  return {
+    id: row.id,
+    examSubjectId: row.examSubjectId,
+    studentId: row.studentId,
+    status: row.status,
+    marksObtained:
+      row.marksObtained === null
+        ? null
+        : normalizeDecimal(row.marksObtained.toString()),
+    enteredByName: row.enteredBy.name,
+    version: row.version,
   };
 }
 
@@ -486,5 +508,176 @@ export class ExamsService {
       summary: { from, to },
     });
     return this.getExam(ctx, id);
+  }
+
+  // -------------------------------------------------------------------------
+  // Marks entry (P11-03)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Which exam subjects may this caller read/write? A teacher is limited to
+   * the subjects of their active assignments for the exam's year + class
+   * (US-022: teachers only see what they teach); an exam outside the scope
+   * answers 403. The School Admin sees every subject.
+   */
+  private async resolveMarksScope(
+    ctx: TenantCtx,
+    caller: ExamsCaller,
+    exam: ExamRow,
+  ): Promise<{ subjects: ExamRow["subjects"]; restricted: boolean }> {
+    if (caller.role === "school_admin") {
+      return { subjects: exam.subjects, restricted: false };
+    }
+    if (caller.role !== "teacher") throw new AppError("FORBIDDEN");
+    const scopes = await this.repo.listTeacherScopes(ctx, caller.userId);
+    const allowed = exam.subjects.filter((subject) =>
+      scopes.some(
+        (scope) =>
+          scope.academicYearId === exam.academicYearId &&
+          scope.classId === exam.classId &&
+          (scope.subjectId === null || scope.subjectId === subject.subjectId),
+      ),
+    );
+    if (allowed.length === 0) throw new AppError("FORBIDDEN");
+    return { subjects: allowed, restricted: true };
+  }
+
+  async getMarksGrid(
+    ctx: TenantCtx,
+    caller: ExamsCaller,
+    examId: string,
+  ): Promise<MarksGrid> {
+    const exam = await this.repo.findExam(ctx, examId);
+    if (exam === null) throw new AppError("NOT_FOUND");
+    const scope = await this.resolveMarksScope(ctx, caller, exam);
+    const allowedIds = new Set(scope.subjects.map((subject) => subject.id));
+    const [roster, marks] = await Promise.all([
+      this.repo.listRoster(ctx, {
+        academicYearId: exam.academicYearId,
+        classId: exam.classId,
+      }),
+      this.repo.listMarksForExam(ctx, examId),
+    ]);
+    return {
+      examId: exam.id,
+      examName: exam.name,
+      examStatus: exam.status,
+      academicYearId: exam.academicYearId,
+      academicYearName: exam.academicYear.name,
+      classId: exam.classId,
+      className: exam.class.name,
+      gradingScaleName: exam.gradingScale.name,
+      subjects: scope.subjects.map(toExamSubject),
+      students: roster.map((row) => ({
+        studentId: row.studentId,
+        studentCode: row.studentCode,
+        fullName: row.fullName,
+        enrollmentId: row.enrollmentId,
+        rollNo: row.rollNo,
+        sectionId: row.sectionId,
+        sectionName: row.sectionName,
+      })),
+      marks: marks
+        .filter((mark) => allowedIds.has(mark.examSubjectId))
+        .map(toMarkRow),
+    };
+  }
+
+  async saveMarks(
+    ctx: TenantCtx,
+    schoolId: string,
+    caller: ExamsCaller,
+    examId: string,
+    input: SaveMarksInput,
+  ): Promise<SaveMarksResult> {
+    const exam = await this.repo.findExam(ctx, examId);
+    if (exam === null) throw new AppError("NOT_FOUND");
+    if (exam.status !== "marks_entry") {
+      throw conflict(
+        "Marks can be entered only while the exam is in marks entry.",
+      );
+    }
+    const scope = await this.resolveMarksScope(ctx, caller, exam);
+    const allowedIds = new Set(scope.subjects.map((subject) => subject.id));
+    const subjectById = new Map(
+      exam.subjects.map((subject) => [subject.id, subject]),
+    );
+    const roster = await this.repo.listRoster(ctx, {
+      academicYearId: exam.academicYearId,
+      classId: exam.classId,
+    });
+    const rosterByStudent = new Map(roster.map((row) => [row.studentId, row]));
+
+    const fieldErrors: Record<string, string> = {};
+    const writes: Array<{
+      examSubjectId: string;
+      studentId: string;
+      enrollmentId: string;
+      status: "present" | "absent" | "withheld";
+      marksObtained: string | null;
+      version?: number;
+    }> = [];
+    let forbidden = false;
+
+    input.rows.forEach((row, index) => {
+      const subject = subjectById.get(row.examSubjectId);
+      if (subject === undefined) {
+        fieldErrors[`rows.${index}.examSubjectId`] = "Unknown exam subject.";
+        return;
+      }
+      if (!allowedIds.has(row.examSubjectId)) {
+        forbidden = true;
+        return;
+      }
+      const enrolled = rosterByStudent.get(row.studentId);
+      if (enrolled === undefined) {
+        fieldErrors[`rows.${index}.studentId`] =
+          "The student is not enrolled in this exam's class.";
+        return;
+      }
+      if (row.status === "present") {
+        const obtained = row.marksObtained ?? null;
+        if (obtained === null) {
+          fieldErrors[`rows.${index}.marksObtained`] = "Enter the marks.";
+          return;
+        }
+        if (compareDecimal(obtained, subject.maxMarks.toString()) > 0) {
+          fieldErrors[`rows.${index}.marksObtained`] =
+            `Marks cannot exceed the maximum (${normalizeDecimal(subject.maxMarks.toString())}).`;
+          return;
+        }
+      }
+      writes.push({
+        examSubjectId: row.examSubjectId,
+        studentId: row.studentId,
+        enrollmentId: enrolled.enrollmentId,
+        status: row.status,
+        marksObtained:
+          row.status === "present" && row.marksObtained !== undefined
+            ? row.marksObtained
+            : null,
+        ...(row.version === undefined ? {} : { version: row.version }),
+      });
+    });
+
+    if (Object.keys(fieldErrors).length > 0) throw validation(fieldErrors);
+    if (forbidden) throw new AppError("FORBIDDEN");
+    if (writes.length === 0) return { saved: [] };
+
+    let outcome: { saved: MarkRowRecord[]; conflictKeys: string[] };
+    try {
+      outcome = await this.repo.saveMarks(ctx, schoolId, caller.userId, writes);
+    } catch (error) {
+      if (isCheckViolation(error)) {
+        throw validation({ rows: "The marks exceed the subject maximum." });
+      }
+      throw error;
+    }
+    if (outcome.conflictKeys.length > 0) {
+      throw conflict(
+        "Some marks were changed by someone else — reload those rows.",
+      );
+    }
+    return { saved: outcome.saved.map(toMarkRow) };
   }
 }

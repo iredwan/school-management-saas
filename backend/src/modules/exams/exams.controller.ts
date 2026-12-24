@@ -7,12 +7,14 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from "@nestjs/common";
 import {
   CreateExamSchema,
   CreateGradingScaleSchema,
   ExamListQuerySchema,
+  SaveMarksSchema,
   UpdateExamSchema,
   UpdateExamStatusSchema,
   UpdateGradingScaleSchema,
@@ -23,6 +25,9 @@ import {
   type ExamListQuery,
   type GradingScale,
   type GradingScaleList,
+  type MarksGrid,
+  type SaveMarksInput,
+  type SaveMarksResult,
   type UpdateExamInput,
   type UpdateExamStatusInput,
   type UpdateGradingScaleInput,
@@ -45,7 +50,7 @@ import {
 import { ExamsService, type ExamsCaller } from "./exams.service.js";
 
 function callerOf(user: CurrentUserData): ExamsCaller {
-  return { userId: requireUserId(user) };
+  return { userId: requireUserId(user), role: user.role };
 }
 
 /**
@@ -176,6 +181,41 @@ export class ExamsController {
   ): Promise<Exam> {
     return this.exams.updateExamStatus(
       tenantCtxOf(tenant, user),
+      callerOf(user),
+      requireUuid(id),
+      body,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Marks entry (P11-03)
+  // -------------------------------------------------------------------------
+
+  @RequirePermission("marks.enter")
+  @Get("exams/:id/marks")
+  getMarksGrid(
+    @Param("id") id: string,
+    @CurrentTenant() tenant: CurrentTenantData,
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<MarksGrid> {
+    return this.exams.getMarksGrid(
+      tenantCtxOf(tenant, user),
+      callerOf(user),
+      requireUuid(id),
+    );
+  }
+
+  @RequirePermission("marks.enter")
+  @Put("exams/:id/marks")
+  saveMarks(
+    @Param("id") id: string,
+    @Body({ schema: SaveMarksSchema }) body: SaveMarksInput,
+    @CurrentTenant() tenant: CurrentTenantData,
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<SaveMarksResult> {
+    return this.exams.saveMarks(
+      tenantCtxOf(tenant, user),
+      requireSchoolId(tenant.schoolId),
       callerOf(user),
       requireUuid(id),
       body,

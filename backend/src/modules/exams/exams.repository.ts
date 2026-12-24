@@ -407,4 +407,192 @@ export class ExamsRepository {
       where: { examSubject: { examId } },
     });
   }
+
+  // -------------------------------------------------------------------------
+  // Marks entry (P11-03)
+  // -------------------------------------------------------------------------
+
+  /** Active assignment scopes of the teacher profile linked to one account. */
+  async listTeacherScopes(
+    ctx: TenantCtx,
+    userId: string,
+  ): Promise<
+    Array<{
+      academicYearId: string;
+      classId: string;
+      sectionId: string | null;
+      subjectId: string | null;
+    }>
+  > {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      const teacher = await tx.teacher.findFirst({
+        where: { userId, deletedAt: null },
+        select: { id: true },
+      });
+      if (teacher === null) return [];
+      return tx.teacherAssignment.findMany({
+        where: { teacherId: teacher.id, isActive: true },
+        select: {
+          academicYearId: true,
+          classId: true,
+          sectionId: true,
+          subjectId: true,
+        },
+      });
+    });
+  }
+
+  /** Active roster of the exam's class for its academic year. */
+  async listRoster(
+    ctx: TenantCtx,
+    filter: { academicYearId: string; classId: string },
+  ): Promise<RosterRow[]> {
+    const rows = await this.db.forTenant(ctx).studentEnrollment.findMany({
+      where: {
+        academicYearId: filter.academicYearId,
+        classId: filter.classId,
+        status: "active",
+        student: { deletedAt: null },
+      },
+      select: {
+        id: true,
+        studentId: true,
+        rollNo: true,
+        sectionId: true,
+        section: { select: { name: true } },
+        student: { select: { studentCode: true, fullName: true } },
+      },
+      orderBy: [
+        { section: { name: "asc" } },
+        { rollNo: "asc" },
+        { student: { fullName: "asc" } },
+      ],
+    });
+    return rows.map((row) => ({
+      studentId: row.studentId,
+      studentCode: row.student.studentCode,
+      fullName: row.student.fullName,
+      enrollmentId: row.id,
+      rollNo: row.rollNo,
+      sectionId: row.sectionId,
+      sectionName: row.section?.name ?? null,
+    }));
+  }
+
+  /** Every mark row of the exam (with the subject + student it belongs to). */
+  listMarksForExam(ctx: TenantCtx, examId: string): Promise<MarkRow[]> {
+    return this.db.forTenant(ctx).examMark.findMany({
+      where: { examSubject: { examId } },
+      include: {
+        examSubject: { select: { subjectId: true } },
+        enteredBy: { select: { name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+
+  /**
+   * Bulk save with optimistic concurrency (P11-03). Each row either creates a
+   * new mark (no version) or updates the row with the exact version it read.
+   * A stale/unknown version is reported as a conflict — the whole batch is
+   * still written for the rows that succeeded (the grid autosaves per row).
+   */
+  async saveMarks(
+    ctx: TenantCtx,
+    schoolId: string,
+    userId: string,
+    rows: readonly MarkWriteRow[],
+  ): Promise<{ saved: MarkRow[]; conflictKeys: string[] }> {
+    return this.db.tenantTransaction(ctx, async (tx) => {
+      const saved: MarkRow[] = [];
+      const conflictKeys: string[] = [];
+      const include = {
+        examSubject: { select: { subjectId: true } },
+        enteredBy: { select: { name: true } },
+      } as const;
+      for (const row of rows) {
+        const existing = await tx.examMark.findUnique({
+          where: {
+            examSubjectId_studentId: {
+              examSubjectId: row.examSubjectId,
+              studentId: row.studentId,
+            },
+          },
+          select: { id: true, version: true },
+        });
+        const key = `${row.examSubjectId}:${row.studentId}`;
+        if (existing === null) {
+          if (row.version !== undefined) {
+            conflictKeys.push(key);
+            continue;
+          }
+          const created = await tx.examMark.create({
+            data: {
+              schoolId,
+              examSubjectId: row.examSubjectId,
+              studentId: row.studentId,
+              enrollmentId: row.enrollmentId,
+              status: row.status,
+              marksObtained: row.marksObtained,
+              enteredById: userId,
+            },
+            include,
+          });
+          saved.push(created);
+          continue;
+        }
+        if (row.version === undefined || existing.version !== row.version) {
+          conflictKeys.push(key);
+          continue;
+        }
+        const updated = await tx.examMark.updateMany({
+          where: { id: existing.id, version: row.version },
+          data: {
+            status: row.status,
+            marksObtained: row.marksObtained,
+            enrollmentId: row.enrollmentId,
+            enteredById: userId,
+            version: { increment: 1 },
+          },
+        });
+        if (updated.count !== 1) {
+          conflictKeys.push(key);
+          continue;
+        }
+        const fresh = await tx.examMark.findUnique({
+          where: { id: existing.id },
+          include,
+        });
+        if (fresh !== null) saved.push(fresh);
+      }
+      return { saved, conflictKeys };
+    });
+  }
+}
+
+/** Mark row written by the marks-entry endpoint (P11-03). */
+export interface MarkWriteRow {
+  readonly examSubjectId: string;
+  readonly studentId: string;
+  readonly enrollmentId: string;
+  readonly status: "present" | "absent" | "withheld";
+  readonly marksObtained: string | null;
+  readonly version?: number | undefined;
+}
+
+export type MarkRow = Prisma.ExamMarkGetPayload<{
+  include: {
+    examSubject: { select: { subjectId: true } };
+    enteredBy: { select: { name: true } };
+  };
+}>;
+
+export interface RosterRow {
+  readonly studentId: string;
+  readonly studentCode: string;
+  readonly fullName: string;
+  readonly enrollmentId: string;
+  readonly rollNo: number | null;
+  readonly sectionId: string | null;
+  readonly sectionName: string | null;
 }
