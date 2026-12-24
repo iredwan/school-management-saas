@@ -945,3 +945,66 @@ test("exams: create → marks entry → preview → publish → correction (P11-
   await expect(page.getByText("Result corrected.")).toBeVisible();
   await expect(page.getByText("90.00%")).toBeVisible();
 });
+
+test("notices: compose → publish → feed → dashboard activity → audit log viewer (P12-06)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  const stamp = Date.now();
+  const title = `E2E Notice ${stamp}`;
+
+  await page.goto("/app/notices");
+  await expect(
+    page.getByRole("heading", { name: "Notices", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "New notice" }).click();
+  await expect(page).toHaveURL(/\/app\/notices\/new$/);
+
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Message").fill("Practice starts at 9am tomorrow.");
+  await page.getByRole("button", { name: "Publish now" }).click();
+  await expect(page.getByText("Notice published.")).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/notices$/);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+
+  const noticeCard = page.locator("article").filter({ hasText: title }).first();
+  await noticeCard.getByRole("button", { name: "Mark as read" }).click();
+  await expect(page.getByText("Marked as read.")).toBeVisible();
+
+  await page.goto("/app/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Recent activity")).toBeVisible();
+  await expect(page.getByText("notice.created").first()).toBeVisible();
+
+  await page.goto("/app/audit-logs");
+  await expect(
+    page.getByRole("heading", { name: "Audit logs", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("notice.created").first()).toBeVisible();
+  await page.getByLabel("Action").fill("notice");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByText("notice.created").first()).toBeVisible();
+  await expect(page.getByText("auth.login").first()).toBeHidden();
+
+  // Manage tab: publish state + archive flow.
+  await page.goto("/app/notices");
+  await page.getByRole("tab", { name: "Manage" }).click();
+  const row = page.locator("li").filter({ hasText: title }).first();
+  await expect(row.getByText("Published")).toBeVisible();
+  await row.getByRole("button", { name: "Archive" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Notice archived.")).toBeVisible();
+  await expect(row.getByText("Archived")).toBeVisible();
+});

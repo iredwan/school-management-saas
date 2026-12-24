@@ -40,4 +40,10 @@ export const queryKeys = {
   marksGrid: (examId: string) => ["exams", "marks", examId] as const,
   results: (query: object = {}) => ["results", "list", query] as const,
   corrections: (examId: string) => ["corrections", examId] as const,
+  noticeFeed: ["notices", "feed"] as const,
+  notices: (query: object = {}) => ["notices", "list", query] as const,
+  notice: (id: string) => ["notices", "detail", id] as const,
+  dashboardSummary: ["dashboard", "summary"] as const,
+  dashboardActivity: ["dashboard", "activity"] as const,
+  auditLogs: (filters: object = {}) => ["audit-logs", filters] as const,
 };
