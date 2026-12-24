@@ -161,3 +161,21 @@ export async function tryAdvisoryLock(
     SELECT pg_try_advisory_xact_lock(hashtext(${name})) AS locked`;
   return rows[0]?.locked === true;
 }
+
+/**
+ * Allocates the next per-school sequential number (P8-02, 05_Schema §3.2):
+ * calls `app.next_number(school, key, scope)` inside the caller's tenant
+ * transaction so the sequence row is protected by the RLS policies and the
+ * `INSERT … ON CONFLICT` update is race-safe. Kept in this file because raw
+ * SQL is only allowed here (P1-08b).
+ */
+export async function nextNumber(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  schoolId: string,
+  key: string,
+  scope: string,
+): Promise<number> {
+  const rows = await tx.$queryRaw<Array<{ value: bigint | number | null }>>`
+    SELECT app.next_number(${schoolId}::uuid, ${key}::text, ${scope}::text) AS value`;
+  return Number(rows[0]?.value ?? 0);
+}
