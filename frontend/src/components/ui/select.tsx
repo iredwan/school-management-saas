@@ -85,7 +85,11 @@ export function Select({
           <SelectPrimitive.Content
             position="popper"
             sideOffset={4}
-            className="z-[var(--z-dropdown)] max-h-64 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-surface shadow-md"
+            // The list is portaled to <body>: it must sit above the modal
+            // overlay (--z-overlay, 30) so a Select inside a Dialog stays
+            // clickable. It shares the dialog layer (40) and is mounted after
+            // the dialog in the DOM, so it paints above the dialog content.
+            className="z-[var(--z-dialog)] max-h-64 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-surface shadow-md"
           >
             <SelectPrimitive.Viewport className="p-1">
               {options.length === 0 ? (

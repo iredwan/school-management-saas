@@ -37,6 +37,9 @@ export function useUpdateSchool() {
       }),
     onSuccess: (school) => {
       queryClient.setQueryData(queryKeys.school, school);
+      // The shell shows the school name from `GET /auth/me` (memberships),
+      // so a rename must refresh that cache too.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     },
   });
 }

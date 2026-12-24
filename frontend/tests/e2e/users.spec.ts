@@ -9,42 +9,12 @@ const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const API = "http://localhost:4000/api/v1";
 const PASSWORD = ["e2e", "Users", "Passphrase", "1"].join("-");
 
-test("settings: update the school profile and policies", async ({ page }) => {
-  await useEnglishLocale(page, BASE_URL);
-  const email = `e2e.settings.${Date.now()}@example.test`;
-  await registerAndVerify(page, {
-    email,
-    password: PASSWORD,
-    name: "Settings Admin",
-    schoolName: `Settings School ${Date.now()}`,
-  });
+// NOTE: the e2e run shares one backend process and the register rate limit
+// is 5/hour per IP (in-memory, ADR-007). The other spec files use 3
+// registrations, so this file may only use 2: one admin and one invited
+// teacher. Settings and users therefore share one test and one admin.
 
-  await page.goto("/app/settings");
-  await expect(
-    page.getByRole("heading", { name: "School settings" }),
-  ).toBeVisible();
-
-  const renamed = `Renamed School ${Date.now()}`;
-  await page.getByLabel("School name").fill(renamed);
-  await page.getByRole("button", { name: "Save" }).first().click();
-  await expect(page.getByText("School profile saved.")).toBeVisible();
-  await expect(page.getByTestId("active-school")).toHaveText(renamed);
-
-  await page.getByRole("tab", { name: "Policies" }).click();
-  await page.getByLabel("Attendance edit window (hours)").fill("48");
-  await page.getByRole("checkbox").first().click();
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Policy settings saved.")).toBeVisible();
-
-  // Persisted server-side (optimistic version bumped).
-  await page.reload();
-  await page.getByRole("tab", { name: "Policies" }).click();
-  await expect(page.getByLabel("Attendance edit window (hours)")).toHaveValue(
-    "48",
-  );
-});
-
-test("users: invite, accept, change role, suspend and blocked self-escalation", async ({
+test("settings and users: profile/policies, invite → accept, role change, suspend, blocked self-escalation", async ({
   page,
   browser,
 }) => {
@@ -60,6 +30,33 @@ test("users: invite, accept, change role, suspend and blocked self-escalation", 
     schoolName: `Users School ${stamp}`,
   });
 
+  // --- /app/settings: school profile + policies ---------------------------
+  await page.goto("/app/settings");
+  await expect(
+    page.getByRole("heading", { name: "School settings" }),
+  ).toBeVisible();
+
+  const renamed = `Renamed School ${stamp}`;
+  await page.getByLabel("School name").fill(renamed);
+  await page.getByRole("button", { name: "Save" }).first().click();
+  await expect(page.getByText("School profile saved.")).toBeVisible();
+  // The topbar reads the name from GET /auth/me, invalidated after the save.
+  await expect(page.getByTestId("active-school")).toHaveText(renamed);
+
+  await page.getByRole("tab", { name: "Policies" }).click();
+  await page.getByLabel("Attendance edit window (hours)").fill("48");
+  await page.getByRole("checkbox").first().click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Policy settings saved.")).toBeVisible();
+
+  // Persisted server-side (optimistic version bumped).
+  await page.reload();
+  await page.getByRole("tab", { name: "Policies" }).click();
+  await expect(page.getByLabel("Attendance edit window (hours)")).toHaveValue(
+    "48",
+  );
+
+  // --- /app/users: invite, accept, role change, suspend --------------------
   await page.goto("/app/users");
   await expect(
     page.getByRole("heading", { name: "Users & invitations" }),
@@ -74,8 +71,9 @@ test("users: invite, accept, change role, suspend and blocked self-escalation", 
 
   // Invite a teacher.
   await page.getByRole("button", { name: "Invite user" }).click();
-  await page.getByLabel("Email").fill(inviteeEmail);
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  const inviteDialog = page.getByRole("dialog");
+  await inviteDialog.getByRole("textbox", { name: "Email" }).fill(inviteeEmail);
+  await inviteDialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(page.getByText("Invitation sent.")).toBeVisible();
   await expect(page.getByText(inviteeEmail)).toBeVisible();
 
@@ -124,7 +122,10 @@ test("users: invite, accept, change role, suspend and blocked self-escalation", 
 
   // Suspend the member (session revoked server-side).
   await teacherRow.getByRole("button", { name: "Suspend" }).click();
-  await page.getByRole("button", { name: "Suspend" }).last().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Suspend" })
+    .click();
   await expect(page.getByText("Access suspended.")).toBeVisible();
   await expect(teacherRow.getByText("Suspended")).toBeVisible();
 
