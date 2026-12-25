@@ -1008,3 +1008,68 @@ test("notices: compose → publish → feed → dashboard activity → audit log
   await expect(page.getByText("Notice archived.")).toBeVisible();
   await expect(row.getByText("Archived")).toBeVisible();
 });
+
+test("reports: preview students, filters, export confirm and history download (P13-03)", async ({
+  page,
+}) => {
+  await useEnglishLocale(page, BASE_URL);
+  const admin = loadAdmin();
+  if (!admin) throw new Error("the admin from the first test is missing");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  await page.goto("/app/reports");
+  await expect(
+    page.getByRole("heading", { name: "Reports", exact: true }),
+  ).toBeVisible();
+
+  // Preview: student list card → filtered preview table.
+  await page.getByRole("button", { name: /Student list/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Student list", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: /E2E Student Renamed/ }),
+  ).toBeVisible();
+
+  await page.getByLabel("Search").fill("E2E Student Renamed");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(
+    page.getByRole("cell", { name: /E2E Student Renamed/ }),
+  ).toBeVisible();
+
+  // Export confirm dialog shows the row count and creates the export.
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/rows to a CSV file/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(page.getByText("Export ready.")).toBeVisible();
+
+  // History tab: the export row is downloadable within retention.
+  await page.getByRole("tab", { name: "History" }).click();
+  const historyRow = page
+    .getByRole("row", { name: /Student list.*Ready/ })
+    .first();
+  await expect(historyRow).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await historyRow.getByRole("button", { name: "Download" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(
+    /^students-report-\d{4}-\d{2}-\d{2}\.csv$/,
+  );
+
+  // Another report card previews with its own columns.
+  await page.getByRole("tab", { name: "Reports" }).click();
+  await page.getByRole("button", { name: /Fee collection/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Fee collection & outstanding" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Outstanding" }),
+  ).toBeVisible();
+});

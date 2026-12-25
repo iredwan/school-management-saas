@@ -1432,5 +1432,117 @@
     "feedLabel": "Audit log entries",
     "byActor": "by {name}",
     "unknownActor": "System"
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Preview and export school data",
+    "cards": {
+      "students": "Student list",
+      "studentsHint": "Students with class, section and guardian contact",
+      "attendance": "Attendance summary",
+      "attendanceHint": "Present, absent, late and excused counts per student",
+      "fees": "Fee collection & outstanding",
+      "feesHint": "Invoiced, paid and outstanding amounts per student",
+      "results": "Result summary",
+      "resultsHint": "Marks, percentage, grade and rank per student"
+    },
+    "tabs": {
+      "reports": "Reports",
+      "history": "History"
+    },
+    "filters": {
+      "academicYear": "Academic year",
+      "allYears": "All years",
+      "class": "Class",
+      "allClasses": "All classes",
+      "section": "Section",
+      "allSections": "All sections",
+      "exam": "Exam",
+      "allExams": "All exams",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "from": "From",
+      "to": "To",
+      "search": "Search",
+      "searchPlaceholder": "Student name or code",
+      "apply": "Apply filters",
+      "clear": "Clear filters",
+      "hint": "Pick a report, then narrow it down with filters."
+    },
+    "columns": {
+      "studentCode": "Student code",
+      "fullName": "Name",
+      "class": "Class",
+      "section": "Section",
+      "status": "Status",
+      "guardianPhone": "Guardian phone",
+      "sessions": "Sessions",
+      "present": "Present",
+      "absent": "Absent",
+      "late": "Late",
+      "excused": "Excused",
+      "total": "Total",
+      "percentage": "Percentage",
+      "invoiced": "Invoiced",
+      "paid": "Paid",
+      "outstanding": "Outstanding",
+      "exam": "Exam",
+      "totalMarks": "Total marks",
+      "grade": "Grade",
+      "rank": "Rank",
+      "pass": "Pass"
+    },
+    "totals": {
+      "students": "{count} students",
+      "attendance": "Sessions {sessions} · Present {present} · Absent {absent} · Late {late} · Excused {excused} · {percentage}%",
+      "fees": "Invoiced {invoiced} · Paid {paid} · Outstanding {outstanding}",
+      "results": "{results} results · {passed} passed · {failed} failed · Average {average}%"
+    },
+    "pass": "Pass",
+    "fail": "Fail",
+    "export": {
+      "button": "Export CSV",
+      "confirmTitle": "Export CSV",
+      "confirmDescription": "This will export {count} rows to a CSV file. Every export is recorded in the audit log.",
+      "confirm": "Export",
+      "cancel": "Cancel",
+      "tooMany": "This report has {count} rows — narrow your filters to export (limit {limit}).",
+      "ready": "Export ready.",
+      "failed": "The export could not be created.",
+      "forbidden": "You don't have permission to export."
+    },
+    "preview": {
+      "selectReport": "Choose a report to preview its data.",
+      "errorTitle": "Could not load the report.",
+      "retry": "Retry",
+      "emptyTitle": "No rows",
+      "emptyDescription": "No records match the current filters.",
+      "showing": "Showing {from}–{to} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "history": {
+      "description": "Past exports stay downloadable for 30 days.",
+      "reportType": "Report",
+      "status": "Status",
+      "rows": "Rows",
+      "createdAt": "Generated",
+      "expiresAt": "Expires",
+      "download": "Download",
+      "downloadFailed": "Could not download the file.",
+      "emptyTitle": "No exports yet",
+      "emptyDescription": "Exports you create appear here.",
+      "errorTitle": "Could not load the export history.",
+      "retry": "Retry",
+      "showing": "Showing {from}–{to} of {total}",
+      "previous": "Previous",
+      "next": "Next",
+      "statuses": {
+        "processing": "Processing",
+        "ready": "Ready",
+        "failed": "Failed",
+        "expired": "Expired"
+      }
+    }
   }
 }

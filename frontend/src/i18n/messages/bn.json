@@ -1432,5 +1432,117 @@
     "feedLabel": "অডিট লগ এন্ট্রি",
     "byActor": "{name} কর্তৃক",
     "unknownActor": "সিস্টেম"
+  },
+  "reports": {
+    "title": "রিপোর্ট",
+    "subtitle": "স্কুলের তথ্য দেখুন ও এক্সপোর্ট করুন",
+    "cards": {
+      "students": "শিক্ষার্থী তালিকা",
+      "studentsHint": "শ্রেণি, শাখা ও অভিভাবকের যোগাযোগসহ শিক্ষার্থীরা",
+      "attendance": "উপস্থিতি সারসংক্ষেপ",
+      "attendanceHint": "প্রতি শিক্ষার্থীর উপস্থিত, অনুপস্থিত, দেরি ও ছাড়ের গণনা",
+      "fees": "ফি আদায় ও বকেয়া",
+      "feesHint": "প্রতি শিক্ষার্থীর ধার্য, পরিশোধিত ও বকেয়া টাকা",
+      "results": "ফলাফল সারসংক্ষেপ",
+      "resultsHint": "প্রতি শিক্ষার্থীর নম্বর, শতকরা, গ্রেড ও র‍্যাঙ্ক"
+    },
+    "tabs": {
+      "reports": "রিপোর্ট",
+      "history": "ইতিহাস"
+    },
+    "filters": {
+      "academicYear": "শিক্ষাবর্ষ",
+      "allYears": "সব বছর",
+      "class": "শ্রেণি",
+      "allClasses": "সব শ্রেণি",
+      "section": "শাখা",
+      "allSections": "সব শাখা",
+      "exam": "পরীক্ষা",
+      "allExams": "সব পরীক্ষা",
+      "status": "অবস্থা",
+      "allStatuses": "সব অবস্থা",
+      "from": "থেকে",
+      "to": "পর্যন্ত",
+      "search": "খুঁজুন",
+      "searchPlaceholder": "শিক্ষার্থীর নাম বা আইডি",
+      "apply": "ফিল্টার প্রয়োগ করুন",
+      "clear": "ফিল্টার মুছুন",
+      "hint": "একটি রিপোর্ট বাছুন, তারপর ফিল্টার দিয়ে সংকুচিত করুন।"
+    },
+    "columns": {
+      "studentCode": "শিক্ষার্থী আইডি",
+      "fullName": "নাম",
+      "class": "শ্রেণি",
+      "section": "শাখা",
+      "status": "অবস্থা",
+      "guardianPhone": "অভিভাবকের ফোন",
+      "sessions": "সেশন",
+      "present": "উপস্থিত",
+      "absent": "অনুপস্থিত",
+      "late": "দেরি",
+      "excused": "ছাড়",
+      "total": "মোট",
+      "percentage": "শতকরা",
+      "invoiced": "ধার্য",
+      "paid": "পরিশোধিত",
+      "outstanding": "বকেয়া",
+      "exam": "পরীক্ষা",
+      "totalMarks": "মোট নম্বর",
+      "grade": "গ্রেড",
+      "rank": "র‍্যাঙ্ক",
+      "pass": "উত্তীর্ণ"
+    },
+    "totals": {
+      "students": "{count} জন শিক্ষার্থী",
+      "attendance": "সেশন {sessions} · উপস্থিত {present} · অনুপস্থিত {absent} · দেরি {late} · ছাড় {excused} · {percentage}%",
+      "fees": "ধার্য {invoiced} · পরিশোধিত {paid} · বকেয়া {outstanding}",
+      "results": "{results} ফলাফল · উত্তীর্ণ {passed} · অকৃতকার্য {failed} · গড় {average}%"
+    },
+    "pass": "উত্তীর্ণ",
+    "fail": "অকৃতকার্য",
+    "export": {
+      "button": "CSV এক্সপোর্ট",
+      "confirmTitle": "CSV এক্সপোর্ট",
+      "confirmDescription": "এটি {count} সারি একটি CSV ফাইলে এক্সপোর্ট করবে। প্রতিটি এক্সপোর্ট অডিট লগে থাকবে।",
+      "confirm": "এক্সপোর্ট",
+      "cancel": "বাতিল",
+      "tooMany": "এই রিপোর্টে {count} সারি আছে — এক্সপোর্ট করতে ফিল্টার সংকুচিত করুন (সীমা {limit})।",
+      "ready": "এক্সপোর্ট প্রস্তুত।",
+      "failed": "এক্সপোর্ট তৈরি করা যায়নি।",
+      "forbidden": "এক্সপোর্টের অনুমতি আপনার নেই।"
+    },
+    "preview": {
+      "selectReport": "তথ্য দেখতে একটি রিপোর্ট বাছুন।",
+      "errorTitle": "রিপোর্ট লোড করা যায়নি।",
+      "retry": "আবার চেষ্টা করুন",
+      "emptyTitle": "কোনো সারি নেই",
+      "emptyDescription": "বর্তমান ফিল্টারে কোনো রেকর্ড মেলেনি।",
+      "showing": "{total}-এর মধ্যে {from}–{to} দেখানো হচ্ছে",
+      "previous": "পূর্ববর্তী",
+      "next": "পরবর্তী"
+    },
+    "history": {
+      "description": "পুরোনো এক্সপোর্ট ৩০ দিন পর্যন্ত ডাউনলোড করা যায়।",
+      "reportType": "রিপোর্ট",
+      "status": "অবস্থা",
+      "rows": "সারি",
+      "createdAt": "তৈরি হয়েছে",
+      "expiresAt": "মেয়াদ শেষ",
+      "download": "ডাউনলোড",
+      "downloadFailed": "ফাইল ডাউনলোড করা যায়নি।",
+      "emptyTitle": "এখনো কোনো এক্সপোর্ট নেই",
+      "emptyDescription": "আপনার তৈরি এক্সপোর্ট এখানে দেখা যাবে।",
+      "errorTitle": "এক্সপোর্টের ইতিহাস লোড করা যায়নি।",
+      "retry": "আবার চেষ্টা করুন",
+      "showing": "{total}-এর মধ্যে {from}–{to} দেখানো হচ্ছে",
+      "previous": "পূর্ববর্তী",
+      "next": "পরবর্তী",
+      "statuses": {
+        "processing": "প্রক্রিয়াধীন",
+        "ready": "প্রস্তুত",
+        "failed": "ব্যর্থ",
+        "expired": "মেয়াদোত্তীর্ণ"
+      }
+    }
   }
 }

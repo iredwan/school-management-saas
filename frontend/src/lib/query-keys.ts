@@ -46,4 +46,7 @@ export const queryKeys = {
   dashboardSummary: ["dashboard", "summary"] as const,
   dashboardActivity: ["dashboard", "activity"] as const,
   auditLogs: (filters: object = {}) => ["audit-logs", filters] as const,
+  report: (type: string, query: object = {}) =>
+    ["reports", "preview", type, query] as const,
+  reportExports: (query: object = {}) => ["reports", "exports", query] as const,
 };
