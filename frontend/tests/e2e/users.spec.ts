@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   registerAndVerify,
   useEnglishLocale,
@@ -43,6 +43,72 @@ function loadAdmin(): AdminLogin | undefined {
 }
 
 let adminLogin: AdminLogin | undefined;
+
+// The login endpoint is throttled per IP (10 per 15 min, ADR-007 in-memory).
+// Every journey test signing the same admin in through the form would exhaust
+// that budget, so the session cookie from the first UI login is reused (and
+// validated with /auth/me before use — a stale file falls back to the form).
+interface SavedSession {
+  sms_sid: string;
+  sms_csrf: string;
+}
+
+const SESSION_FILE = "test-results/e2e-admin-session.json";
+
+async function signInAsAdmin(page: Page, admin: AdminLogin): Promise<void> {
+  if (existsSync(SESSION_FILE)) {
+    try {
+      const saved = JSON.parse(
+        readFileSync(SESSION_FILE, "utf8"),
+      ) as SavedSession;
+      const check = await page.request.get(`${API}/auth/me`, {
+        headers: {
+          Cookie: `sms_sid=${saved.sms_sid}; sms_csrf=${saved.sms_csrf}`,
+        },
+      });
+      if (check.ok()) {
+        await page.context().addCookies([
+          {
+            name: "sms_sid",
+            value: saved.sms_sid,
+            url: BASE_URL,
+            httpOnly: true,
+            sameSite: "Lax",
+          },
+          {
+            name: "sms_csrf",
+            value: saved.sms_csrf,
+            url: BASE_URL,
+            sameSite: "Lax",
+          },
+        ]);
+        await page.goto("/app/dashboard");
+        await expect(page).toHaveURL(/\/app\/dashboard/);
+        return;
+      }
+    } catch {
+      // stale or unreadable session file — fall through to the login form
+    }
+  }
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+
+  const cookies = await page.context().cookies(BASE_URL);
+  const sid = cookies.find((cookie) => cookie.name === "sms_sid")?.value;
+  const csrf = cookies.find((cookie) => cookie.name === "sms_csrf")?.value;
+  if (sid !== undefined && csrf !== undefined) {
+    mkdirSync("test-results", { recursive: true });
+    writeFileSync(
+      SESSION_FILE,
+      JSON.stringify({ sms_sid: sid, sms_csrf: csrf }),
+      "utf8",
+    );
+  }
+}
 
 test("settings and users: profile/policies, invite → accept, role change, suspend, blocked self-escalation", async ({
   page,
@@ -121,7 +187,7 @@ test("settings and users: profile/policies, invite → accept, role change, susp
   // --- /app/settings: school profile + policies ---------------------------
   await page.goto("/app/settings");
   await expect(
-    page.getByRole("heading", { name: "School settings" }),
+    page.getByRole("heading", { name: "School settings", exact: true }),
   ).toBeVisible();
 
   const renamed = `Renamed School ${stamp}`;
@@ -190,7 +256,7 @@ test("settings and users: profile/policies, invite → accept, role change, susp
   // --- /app/users: invite, accept, role change, suspend --------------------
   await page.goto("/app/users");
   await expect(
-    page.getByRole("heading", { name: "Users & invitations" }),
+    page.getByRole("heading", { name: "Users & invitations", exact: true }),
   ).toBeVisible();
 
   // Self-change is blocked in the UI (server also refuses — see below).
@@ -227,7 +293,10 @@ test("settings and users: profile/policies, invite → accept, role change, susp
   const acceptUrl = `/accept-invite?${"token"}=${encodeURIComponent(token)}`;
   await inviteePage.goto(acceptUrl);
   await expect(
-    inviteePage.getByRole("heading", { name: "Accept invitation" }),
+    inviteePage.getByRole("heading", {
+      name: "Accept invitation",
+      exact: true,
+    }),
   ).toBeVisible();
   await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
   await expect(inviteePage).toHaveURL(/\/app\/dashboard/);
@@ -292,17 +361,13 @@ test("academic structure: create → deactivate, delete hidden when referenced (
   const server = await page.request.get(`${API}/auth/csrf`);
 
   // Log back in as the admin created above (no new registration — rate limit).
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
   expect(server.status()).toBe(200);
 
   // --- Academic years: create + set as current -----------------------------
   await page.goto("/app/academic-years");
   await expect(
-    page.getByRole("heading", { name: "Academic years" }),
+    page.getByRole("heading", { name: "Academic years", exact: true }),
   ).toBeVisible();
   // The header action and the empty-state CTA are the same button twice.
   await page.getByRole("button", { name: "New academic year" }).first().click();
@@ -418,18 +483,16 @@ test("students: create with guardians and enrollment, edit, URL state survives r
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   const studentStamp = Date.now();
   const studentName = `E2E Student ${studentStamp}`;
   const renamedName = `E2E Student Renamed ${studentStamp}`;
 
   await page.goto("/app/students");
-  await expect(page.getByRole("heading", { name: "Students" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Students", exact: true }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Add student" }).first().click();
   await expect(page).toHaveURL(/\/app\/students\/new/);
 
@@ -501,14 +564,12 @@ test("teachers: create a profile, assign a class/section, remove the assignment 
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   await page.goto("/app/teachers");
-  await expect(page.getByRole("heading", { name: "Teachers" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Teachers", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "New teacher" }).first().click();
   const dialog = page.getByRole("dialog");
   const teacherStamp = Date.now();
@@ -550,15 +611,13 @@ test("admissions approve into a student and promotions preview → execute (P8-1
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   // --- Admissions: new application → submit → review → approve ------------
   await page.goto("/app/admissions");
-  await expect(page.getByRole("heading", { name: "Admissions" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Admissions", exact: true }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "New application" }).first().click();
   const applicantName = `E2E Applicant ${Date.now()}`;
   await page.getByLabel("Applicant name").fill(applicantName);
@@ -605,7 +664,7 @@ test("admissions approve into a student and promotions preview → execute (P8-1
 
   await page.goto("/app/promotions");
   await expect(
-    page.getByRole("heading", { name: "Year-end promotion" }),
+    page.getByRole("heading", { name: "Year-end promotion", exact: true }),
   ).toBeVisible();
   await page.getByRole("combobox", { name: "From year" }).click();
   await page.getByRole("option", { name: "2026" }).click();
@@ -641,11 +700,7 @@ test("attendance: take → mark all present → exception → save → finalize 
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   // P8-10 promoted the earlier students, so the current year's section has no
   // active enrollment any more: enroll one student for this flow.
@@ -663,11 +718,13 @@ test("attendance: take → mark all present → exception → save → finalize 
   await expect(page).toHaveURL(/\/app\/students\/[0-9a-f-]+$/);
 
   await page.goto("/app/attendance");
-  await expect(page.getByRole("heading", { name: "Attendance" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Attendance", exact: true }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Take attendance" }).first().click();
   await expect(page).toHaveURL(/\/app\/attendance\/take$/);
   await expect(
-    page.getByRole("heading", { name: "Take attendance" }),
+    page.getByRole("heading", { name: "Take attendance", exact: true }),
   ).toBeVisible();
 
   // Step 1: the current academic year (2026), Class 6, section A from P7-03.
@@ -737,11 +794,7 @@ test("fees: setup → invoice → record payment → verify → balance update (
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   // Enable the audited self-verify override so a single admin can verify.
   await page.goto("/app/settings");
@@ -758,7 +811,7 @@ test("fees: setup → invoice → record payment → verify → balance update (
   // Ensure an academic year exists (the fees flow can run on its own).
   await page.goto("/app/academic-years");
   await expect(
-    page.getByRole("heading", { name: "Academic years" }),
+    page.getByRole("heading", { name: "Academic years", exact: true }),
   ).toBeVisible();
   const yearsEmpty = page.getByText("No academic years yet");
   await expect(yearsEmpty.or(page.getByRole("table")).first()).toBeVisible();
@@ -775,7 +828,9 @@ test("fees: setup → invoice → record payment → verify → balance update (
   }
 
   await page.goto("/app/fees/setup");
-  await expect(page.getByRole("heading", { name: "Fee setup" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Fee setup", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "New fee type" }).click();
   await page.getByLabel("Name").fill(`E2E Tuition ${stamp}`);
   await page.getByLabel("Code").fill(`E${stamp % 100000}`);
@@ -788,7 +843,9 @@ test("fees: setup → invoice → record payment → verify → balance update (
   await expect(page.getByText("Saved.")).toBeVisible();
 
   await page.goto("/app/fees/invoices");
-  await expect(page.getByRole("heading", { name: "Invoices" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Invoices", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Create invoice" }).click();
   await page.getByRole("combobox", { name: "Student" }).click();
   await page.getByRole("option").first().click();
@@ -841,16 +898,12 @@ test("exams: create → marks entry → preview → publish → correction (P11-
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   // Make sure the academic year, a class and a subject exist.
   await page.goto("/app/academic-years");
   await expect(
-    page.getByRole("heading", { name: "Academic years" }),
+    page.getByRole("heading", { name: "Academic years", exact: true }),
   ).toBeVisible();
   const yearsEmpty = page.getByText("No academic years yet");
   await expect(yearsEmpty.or(page.getByRole("table")).first()).toBeVisible();
@@ -867,7 +920,9 @@ test("exams: create → marks entry → preview → publish → correction (P11-
   }
 
   await page.goto("/app/classes");
-  await expect(page.getByRole("heading", { name: "Classes" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Classes", exact: true }),
+  ).toBeVisible();
   const classesEmpty = page.getByText("No classes yet");
   await expect(classesEmpty.or(page.getByRole("table")).first()).toBeVisible();
   if (await classesEmpty.isVisible().catch(() => false)) {
@@ -879,7 +934,9 @@ test("exams: create → marks entry → preview → publish → correction (P11-
   }
 
   await page.goto("/app/subjects");
-  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Subjects", exact: true }),
+  ).toBeVisible();
   const subjectsEmpty = page.getByText("No subjects yet");
   await expect(subjectsEmpty.or(page.getByRole("table")).first()).toBeVisible();
   if (await subjectsEmpty.isVisible().catch(() => false)) {
@@ -894,7 +951,9 @@ test("exams: create → marks entry → preview → publish → correction (P11-
   const examName = `E2E Exam ${stamp}`;
 
   await page.goto("/app/exams");
-  await expect(page.getByRole("heading", { name: "Exams" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Exams", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Create exam" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Exam name").fill(examName);
@@ -953,11 +1012,7 @@ test("notices: compose → publish → feed → dashboard activity → audit log
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   const stamp = Date.now();
   const title = `E2E Notice ${stamp}`;
@@ -1016,11 +1071,7 @@ test("reports: preview students, filters, export confirm and history download (P
   const admin = loadAdmin();
   if (!admin) throw new Error("the admin from the first test is missing");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(admin.email);
-  await page.getByLabel("Password", { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await signInAsAdmin(page, admin);
 
   await page.goto("/app/reports");
   await expect(

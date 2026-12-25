@@ -41,7 +41,9 @@ test("profile: sessions, password change, theme and language", async ({
   await page.getByRole("button", { name: "Profile menu" }).click();
   await page.getByRole("menuitem", { name: "Profile" }).click();
   await expect(page).toHaveURL(/\/app\/profile/);
-  await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Profile", exact: true }),
+  ).toBeVisible();
 
   // Sessions: current device + the API session.
   await expect(page.getByText("This device")).toBeVisible();

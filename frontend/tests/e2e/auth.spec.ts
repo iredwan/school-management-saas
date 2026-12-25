@@ -26,7 +26,9 @@ test("register → verify OTP from Mailpit → dashboard", async ({ page }) => {
   await page.getByRole("button", { name: "Verify", exact: true }).click();
 
   await expect(page).toHaveURL(/\/app\/dashboard/);
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("Welcome, E2E Owner")).toBeVisible();
   await expect(page.getByTestId("active-school")).toHaveText("E2E Test School");
 });
