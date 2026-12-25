@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P15-01` · **Last completed:** `P14-02` · **Updated:** 2026-12-25
+**Next task:** `P15-02` · **Last completed:** `P15-01` · **Updated:** 2026-12-25
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -322,6 +322,8 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-25 | P14-02 | 15c7fc9 | FE platform console (`/platform/schools`, `/platform/users`, `/platform/audit-logs`), support banner + Exit support, super_admin post-login route, bn/en catalogs; Playwright `zz-platform.spec.ts`; full e2e suite 18/18 green |
 | 2026-12-25 | P14-02 (e2e CI fix) | b1e3ae4 | CI e2e job: backend env moved from the “Start backend” step to the job level so the `admin:create` CLI subprocess sees the full config; full Playwright suite 18/18 in CI |
 | 2026-12-25 | P14-02 (e2e row match) | a5feb3f | Platform e2e picks its pending school by the unique random slug (names repeat across runs: every run registers “E2E Test School” → strict-mode violation) and waits for the approve/support/suspend/archive POST responses before navigating; full Playwright suite 18/18 green locally and in CI |
+| 2026-12-25 | P15-01 | 06c1ce0 | `security-acceptance.spec.ts` (16 tests, §5.3 #1–#16) + `docs/SECURITY.md` (threat model, S-01…S-20 mapping, permission keys, crypto params, §5.3 evidence) |
+
 
 ## P0 — Repository, toolchain, verification spikes
 - [x] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`. — ✅ 2026-11-11 e82a350
@@ -474,7 +476,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 - [x] **P14-02** FE `/platform/*` pages. *Verify:* e2e with Super Admin; blocked for others. — ✅ 2026-12-25 15c7fc9 (`features/platform/api.ts` + `/platform/schools` (filters/search/sort/pagination, approve/suspend/archive dialogs, open-as-support), `/platform/users` (global search + memberships), `/platform/audit-logs` (InfiniteFeed + school filter); `(platform)` layout gated on `platformRole = super_admin` → `/403` for others; support banner + Exit support in the app shell; super_admin post-login → `/platform/schools`; bn/en catalogs; Playwright `zz-platform.spec.ts` — full suite 18/18)
 
 ## P15 — Hardening, QA, release
-- [ ] **P15-01** Full Business Spec §5.3 security acceptance suite + TRD S-01…S-20 mapping table in `docs/SECURITY.md`. *Verify:* all pass.
+- [x] **P15-01** Full Business Spec §5.3 security acceptance suite + TRD S-01…S-20 mapping table in `docs/SECURITY.md`. *Verify:* all pass. — ✅ 2026-12-25 06c1ce0
 - [ ] **P15-02** Role/permission matrix test generated from `ROLE_PERMISSIONS` × all endpoints. *Verify:* matrix green.
 - [ ] **P15-03** Playwright critical journeys (register→verify→setup→student→attendance→invoice→payment→verify→exam→publish→notice→export) + axe on every screen. *Verify:* zero serious/critical a11y violations.
 - [ ] **P15-04** OWASP ZAP baseline on staging; Trivy; `npm audit` gate; dependency review. *Verify:* no High/Critical open.
