@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P15-07` · **Last completed:** `P15-06` · **Updated:** 2026-12-25
+**Next task:** `P15-08` · **Last completed:** `P15-07` · **Updated:** 2026-12-25
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -328,6 +328,8 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-25 | P15-04 | b4aa099 781566b | Dependency review gate + Dependabot (github-actions + npm with Prisma major ignored) + Trivy image scan in CI + manual ZAP baseline workflow; local ZAP baseline 0 FAIL, Trivy 0 HIGH/CRITICAL after removing npm from runtime images |
 | 2026-12-25 | P15-05 | fc3d5ac | `perf-seed.mjs` creates a 10k-student/10k-guardian tenant; k6 constant-arrival-rate list test p95 134.1 ms (< 300 ms) |
 | 2026-12-25 | P15-06 | 04ca13d | Non-root multi-stage Dockerfiles (backend ESM, frontend Next standalone); production checklist `docs/DEPLOYMENT.md`; images booted against local Postgres with mounted storage volume |
+| 2026-12-25 | P15-07 | 96f1ddb | `docs/RUNBOOK.md` (migrations, rollback, backup/restore, secret rotation, incident steps, retention) with recorded rehearsal: dump + storage archive restored to clean DB, app booted |
+
 
 ## P0 — Repository, toolchain, verification spikes
 - [x] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`. — ✅ 2026-11-11 e82a350
@@ -486,6 +488,6 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 - [x] **P15-04** OWASP ZAP baseline on staging; Trivy; `npm audit` gate; dependency review. *Verify:* no High/Critical open. — ✅ 2026-12-25 b4aa099 781566b (ZAP baseline: 0 FAIL / 58 PASS / 10 WARN; Trivy backend+frontend: 0 HIGH/CRITICAL; npm audit 0; dependency-review script green; Dependabot github-actions added)
 - [x] **P15-05** Performance check: 10k students seed; list p95 ≤ 300 ms; add/adjust indexes. *Verify:* k6 report saved. — ✅ 2026-12-25 fc3d5ac (10k seed, k6 p95 134.1 ms, report `docs/perf/k6-students-list.txt`; existing indexes sufficient)
 - [x] **P15-06** Dockerfiles (non-root, minimal) for both apps; production config checklist (HTTPS, cookies, CORS, proxy trust, topology ADR-010, **storage dir on a persistent volume/disk with boot validation — ADR-013 §3.7**). *Verify:* staging stack boots from images. — ✅ 2026-12-25 04ca13d (backend + frontend images non-root, `/health/ready` 200 and `/login` 200 from images; `docs/DEPLOYMENT.md`)
-- [ ] **P15-07** Backup/restore rehearsal + runbook (`docs/RUNBOOK.md`: migrations, rollback, secret rotation, incident steps; **backup covers database and the storage directory together — ADR-013 §3.7**). *Verify:* restore into clean DB; app boots.
+- [x] **P15-07** Backup/restore rehearsal + runbook (`docs/RUNBOOK.md`: migrations, rollback, secret rotation, incident steps; **backup covers database and the storage directory together — ADR-013 §3.7**). *Verify:* restore into clean DB; app boots. — ✅ 2026-12-25 96f1ddb (10,251 students restored into clean DB as sms_owner + storage archive 180 files; backend /health/ready 200)
 - [ ] **P15-08** Final docs: `API.md` (from OpenAPI), `DATABASE.md`, `SECURITY.md`, `TEST-PLAN.md`, known limitations. *Verify:* Business Spec §15 deliverables checklist complete.
 - [ ] **P15-09** Staging UAT sign-off and release checklist; tag `v1.0.0`. *Verify:* PO approval recorded in Decisions log.

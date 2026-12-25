@@ -157,3 +157,24 @@ These are not available yet — they land with their plan tasks:
   verify with `node -v` (must be `v24.x` ≥ 24.19.0).
 - **Fresh clone + typecheck** — the `typecheck` script builds `@sms/contracts` first; `dist/` is
   gitignored, so never assume it exists in a fresh checkout (WF-16).
+
+## Handover deliverables (Business Spec §15)
+
+| # | Deliverable | Location |
+|---|---|---|
+| 1 | Separate frontend/backend source | `frontend/`, `backend/` |
+| 2 | Prisma schema + versioned migrations | `backend/prisma/schema.prisma`, `backend/prisma/migrations/` |
+| 3 | `.env.example` without real credentials | `.env.example` |
+| 4 | Root README with local setup | `README.md` |
+| 5 | API documentation | `docs/API.md`, `docs/openapi.json` |
+| 6 | Database relationship documentation | `docs/DATABASE.md`, `docs/05_Schema.md` |
+| 7 | Security checklist + threat notes | `docs/SECURITY.md` |
+| 8 | Test plan and commands | `docs/TEST-PLAN.md` |
+| 9 | Development seed script | `npm run db:seed -w backend` (refuses production) |
+| 10 | CI pipeline (lint/typecheck/tests/security scans) | `.github/workflows/ci.yml`, `.github/workflows/zap-baseline.yml` |
+| 11 | Deployment runbook + migration instructions | `docs/RUNBOOK.md`, `docs/DEPLOYMENT.md` |
+| 12 | Backup/restore procedure | `docs/RUNBOOK.md` §3 |
+| 13 | Known limitations & deferred features | `docs/LIMITATIONS.md` |
+| 14 | Role-based access + cross-tenant isolation tests | `backend/test/integration/tenant-isolation.spec.ts`, `role-permission-matrix.spec.ts`, `security-acceptance.spec.ts` |
+| 15 | Architecture Decision Records | `docs/adr/` + `docs/06_Plan.md` Decisions log |
+| 16 | Docker Compose local environment | `docker-compose.yml` |
