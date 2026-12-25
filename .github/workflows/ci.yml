@@ -305,6 +305,30 @@ jobs:
       MIGRATION_DATABASE_URL: postgresql://sms_owner:ciownerpw@localhost:5432/sms_test
       DATABASE_URL: postgresql://sms_app:ciapppw@localhost:5432/sms_test
       SMS_APP_DATABASE_URL: postgresql://sms_app:ciapppw@localhost:5432/sms_test
+      FRONTEND_URL: http://localhost:3000
+      API_BASE_URL: http://localhost:4000
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+      TRUST_PROXY: 0
+      SESSION_SECRET: e2e-session-secret-0123456789abcdef
+      SESSION_ABSOLUTE_TTL_HOURS: 12
+      SESSION_IDLE_TTL_MINUTES: 60
+      COOKIE_SAME_SITE: lax
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_SECURE: false
+      SMTP_FROM_EMAIL: no-reply@sms.local
+      SMTP_FROM_NAME: School Management
+      OTP_TTL_MINUTES: 10
+      OTP_MAX_ATTEMPTS: 5
+      OTP_RESEND_COOLDOWN_SECONDS: 60
+      OTP_HMAC_SECRET: e2e-otp-hmac-secret-0123456789abcdef
+      PASSWORD_RESET_TTL_MINUTES: 30
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: /tmp/sms-storage-private
+      UPLOAD_MAX_BYTES: 5242880
+      UPLOAD_MAX_PIXELS: 25000000
+      CURSOR_HMAC_SECRET: e2e-cursor-hmac-secret-0123456789abcdef
+      LOG_LEVEL: warn
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -329,30 +353,6 @@ jobs:
         env:
           NODE_ENV: test
           PORT: 4000
-          FRONTEND_URL: http://localhost:3000
-          API_BASE_URL: http://localhost:4000
-          CORS_ALLOWED_ORIGINS: http://localhost:3000
-          TRUST_PROXY: 0
-          SESSION_SECRET: e2e-session-secret-0123456789abcdef
-          SESSION_ABSOLUTE_TTL_HOURS: 12
-          SESSION_IDLE_TTL_MINUTES: 60
-          COOKIE_SAME_SITE: lax
-          SMTP_HOST: localhost
-          SMTP_PORT: 1025
-          SMTP_SECURE: false
-          SMTP_FROM_EMAIL: no-reply@sms.local
-          SMTP_FROM_NAME: School Management
-          OTP_TTL_MINUTES: 10
-          OTP_MAX_ATTEMPTS: 5
-          OTP_RESEND_COOLDOWN_SECONDS: 60
-          OTP_HMAC_SECRET: e2e-otp-hmac-secret-0123456789abcdef
-          PASSWORD_RESET_TTL_MINUTES: 30
-          STORAGE_DRIVER: local
-          STORAGE_LOCAL_DIR: /tmp/sms-storage-private
-          UPLOAD_MAX_BYTES: 5242880
-          UPLOAD_MAX_PIXELS: 25000000
-          CURSOR_HMAC_SECRET: e2e-cursor-hmac-secret-0123456789abcdef
-          LOG_LEVEL: warn
         run: |
           mkdir -p /tmp/sms-storage-private
           node backend/dist/main.js > /tmp/e2e-backend.log 2>&1 &
