@@ -11,6 +11,7 @@ import { NextResponse, type NextRequest } from "next/server";
 export const SESSION_COOKIES = ["__Host-sms_sid", "sms_sid"] as const;
 export const PROTECTED_PREFIXES = [
   "/app",
+  "/platform",
   "/select-school",
   "/no-school",
   "/suspended",

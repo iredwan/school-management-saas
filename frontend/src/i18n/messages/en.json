@@ -160,7 +160,8 @@
     "sections": "Sections",
     "subjects": "Subjects",
     "feesPayments": "Payments",
-    "feesSetup": "Fee setup"
+    "feesSetup": "Fee setup",
+    "platform": "Platform"
   },
   "shell": {
     "schoolSwitcher": "Switch school",
@@ -170,7 +171,9 @@
     "idleBody": "Your session will expire soon due to inactivity.",
     "staySignedIn": "Stay signed in",
     "signOut": "Sign out",
-    "signedOut": "You have been signed out"
+    "signedOut": "You have been signed out",
+    "supportBanner": "Support mode — actions are logged",
+    "exitSupport": "Exit support"
   },
   "pages": {
     "selectSchool": {
@@ -1543,6 +1546,148 @@
         "failed": "Failed",
         "expired": "Expired"
       }
+    }
+  },
+  "platform": {
+    "title": "Platform administration",
+    "signOut": "Sign out",
+    "nav": {
+      "label": "Platform sections",
+      "schools": "Schools",
+      "users": "Users",
+      "auditLogs": "Audit log"
+    },
+    "schools": {
+      "title": "Schools",
+      "subtitle": "Approve, suspend and archive schools, or open one read-only in support mode.",
+      "search": "Search schools",
+      "error": "Couldn't load the schools.",
+      "conflict": "This school was changed by someone else — reload.",
+      "notFound": "This school no longer exists.",
+      "filters": {
+        "status": "Status",
+        "all": "All statuses"
+      },
+      "statuses": {
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "archived": "Archived"
+      },
+      "columns": {
+        "name": "School",
+        "status": "Status",
+        "members": "Active members",
+        "createdAt": "Created",
+        "actions": "Actions"
+      },
+      "actions": {
+        "approve": "Approve",
+        "reactivate": "Reactivate",
+        "suspend": "Suspend",
+        "archive": "Archive",
+        "openSupport": "Open as support"
+      },
+      "pagination": {
+        "pageSize": "Rows per page",
+        "showing": "Showing {from}–{to} of {total}",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {page} of {pages}"
+      },
+      "empty": {
+        "title": "No schools yet",
+        "description": "Schools appear here after a new admin signs up.",
+        "filteredTitle": "No matching schools",
+        "filteredDescription": "Try another search or clear the filters.",
+        "clear": "Clear filters"
+      },
+      "suspendDialog": {
+        "title": "Suspend {school}",
+        "description": "Suspended schools lose all access immediately and every member session is revoked.",
+        "reason": "Reason",
+        "reasonRequired": "Enter a reason (at least 3 characters)."
+      },
+      "archiveDialog": {
+        "title": "Archive {school}",
+        "description": "Archiving is permanent in this version: the school can no longer be reactivated and every member session is revoked."
+      },
+      "toast": {
+        "approved": "School approved.",
+        "reactivated": "School reactivated.",
+        "suspended": "School suspended and its sessions revoked.",
+        "archived": "School archived.",
+        "supportStarted": "Support mode on for {school}."
+      }
+    },
+    "users": {
+      "title": "Users",
+      "subtitle": "Search every account on the platform and the schools it belongs to.",
+      "search": "Search users",
+      "error": "Couldn't load the users.",
+      "filters": {
+        "status": "Status",
+        "all": "All statuses"
+      },
+      "statuses": {
+        "active": "Active",
+        "disabled": "Disabled"
+      },
+      "columns": {
+        "name": "User",
+        "status": "Status",
+        "memberships": "Schools",
+        "lastLogin": "Last login",
+        "createdAt": "Created"
+      },
+      "pagination": {
+        "pageSize": "Rows per page",
+        "showing": "Showing {from}–{to} of {total}",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {page} of {pages}"
+      },
+      "empty": {
+        "title": "No users yet",
+        "description": "No account matches this view.",
+        "filteredTitle": "No matching users",
+        "filteredDescription": "Try another search or clear the filters.",
+        "clear": "Clear filters"
+      },
+      "superAdmin": "Super Admin",
+      "noMembership": "No school membership",
+      "never": "Never",
+      "membershipStatuses": {
+        "suspended": "suspended",
+        "removed": "removed"
+      }
+    },
+    "auditLogs": {
+      "title": "Platform audit log",
+      "subtitle": "Sensitive actions across every school, newest first.",
+      "filterHint": "Narrow the feed by school, action, target, actor or date range.",
+      "schoolId": "School id",
+      "action": "Action",
+      "targetType": "Target type",
+      "actorUserId": "Actor user id",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear",
+      "apply": "Apply filters",
+      "retry": "Try again",
+      "byActor": "by {name}",
+      "unknownActor": "unknown actor",
+      "platformEvent": "platform",
+      "emptyTitle": "No audit events yet",
+      "emptyDescription": "Sensitive actions will appear here as they happen.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "end": "You're all caught up",
+      "nextPageError": "Couldn't load more. Try again.",
+      "showEarlier": "Show earlier events",
+      "showLatest": "Show latest events",
+      "hiddenEarlier": "{count} earlier events hidden",
+      "feedLabel": "Platform audit log feed"
     }
   }
 }

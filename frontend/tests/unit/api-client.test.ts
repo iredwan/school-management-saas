@@ -69,6 +69,7 @@ describe("apiRequest — envelope & schemas", () => {
       memberships: [],
       activeSchoolId: null,
       permissions: [],
+      support: null,
     };
     server.use(
       http.get(`${API}/auth/me`, () => HttpResponse.json({ data: me, meta })),

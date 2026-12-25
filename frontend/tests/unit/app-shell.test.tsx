@@ -39,6 +39,7 @@ function makeMe(role: MembershipRole, membershipCount = 1): AuthMe {
     memberships,
     activeSchoolId: memberships[0]?.schoolId ?? null,
     permissions: permissionsForRole(role),
+    support: null,
   };
 }
 

@@ -40,6 +40,10 @@ export function useMe() {
 /** Where to send the user after login / verification (AppFlow §1.1, §2). */
 export function postAuthPath(me: AuthMe, next?: string | null): string {
   if (!me.user.emailVerified) return "/verify-email";
+  // Platform Super Admin (P14-01/P14-02) lands on the platform console; there
+  // is no school membership for it.
+  if (me.user.platformRole === "super_admin") return "/platform/schools";
+  if (me.support !== null) return "/app/dashboard";
   if (me.memberships.length === 0) return "/no-school";
   if (!me.activeSchoolId) return "/select-school";
   if (next && next.startsWith("/") && !next.startsWith("//")) return next;

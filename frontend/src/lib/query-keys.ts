@@ -49,4 +49,9 @@ export const queryKeys = {
   report: (type: string, query: object = {}) =>
     ["reports", "preview", type, query] as const,
   reportExports: (query: object = {}) => ["reports", "exports", query] as const,
+  platformSchools: (query: object = {}) =>
+    ["platform", "schools", query] as const,
+  platformUsers: (query: object = {}) => ["platform", "users", query] as const,
+  platformAuditLogs: (filters: object = {}) =>
+    ["platform", "audit-logs", filters] as const,
 };

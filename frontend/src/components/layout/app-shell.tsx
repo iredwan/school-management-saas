@@ -18,6 +18,8 @@ export interface AppShellProps {
   children: React.ReactNode;
   onSignOut: () => void | Promise<void>;
   onSwitchSchool?: (schoolId: string) => void | Promise<void>;
+  /** Leaves Super Admin support mode (P14-01); shown in the banner. */
+  onExitSupport?: () => void | Promise<void>;
   onExtendSession?: () => void | Promise<void>;
   idleTimeoutMs?: number;
   idleWarningMs?: number;
@@ -28,11 +30,13 @@ export function AppShell({
   children,
   onSignOut,
   onSwitchSchool,
+  onExitSupport,
   onExtendSession,
   idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
   idleWarningMs = DEFAULT_IDLE_WARNING_MS,
 }: AppShellProps) {
   const t = useTranslations("nav");
+  const tShell = useTranslations("shell");
   const pathname = usePathname() ?? "/app/dashboard";
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -62,6 +66,29 @@ export function AppShell({
       >
         {t("skipToContent")}
       </a>
+
+      {me.support ? (
+        <div
+          data-testid="support-banner"
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-warning bg-warning-subtle px-4 py-2 text-sm text-warning"
+        >
+          <span>
+            {tShell("supportBanner")} — {me.support.schoolName}
+          </span>
+          {onExitSupport ? (
+            <button
+              type="button"
+              onClick={() => {
+                void onExitSupport();
+              }}
+              className="min-h-9 rounded-md border border-warning px-3 py-1 text-sm font-medium text-warning hover:bg-surface-2"
+            >
+              {tShell("exitSupport")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-1">
         <Sidebar

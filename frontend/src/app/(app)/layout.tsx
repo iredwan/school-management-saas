@@ -49,8 +49,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
     if (!me) return;
     if (!me.user.emailVerified) router.replace("/verify-email");
-    else if (me.memberships.length === 0) router.replace("/no-school");
-    else if (!me.activeSchoolId) router.replace("/select-school");
+    // Support mode (P14-01): a Super Admin viewing one school has no
+    // membership — the support context itself is the school context.
+    else if (me.memberships.length === 0 && me.support === null) {
+      // A Super Admin without support mode has no school workspace at all —
+      // it belongs in the platform console, not on the "no school" page.
+      router.replace(
+        me.user.platformRole === "super_admin"
+          ? "/platform/schools"
+          : "/no-school",
+      );
+    } else if (!me.activeSchoolId) router.replace("/select-school");
   }, [error, me, pathname, queryClient, router]);
 
   if (isLoading) return <ShellSkeleton />;
@@ -85,6 +94,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }
 
+  async function exitSupport(): Promise<void> {
+    try {
+      await apiRequest("/platform/support", { method: "DELETE" });
+    } catch {
+      /* leaving the page ends the support view locally even on failure */
+    }
+    await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    router.replace("/platform/schools");
+  }
+
   async function switchSchool(schoolId: string): Promise<void> {
     await apiRequest("/auth/active-school", {
       method: "POST",
@@ -98,6 +117,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       me={me}
       onSignOut={signOut}
       onSwitchSchool={switchSchool}
+      onExitSupport={exitSupport}
       onExtendSession={() => {
         void refetch();
       }}
