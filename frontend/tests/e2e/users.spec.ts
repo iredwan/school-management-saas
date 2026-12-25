@@ -835,12 +835,12 @@ test("fees: setup → invoice → record payment → verify → balance update (
   await page.getByLabel("Name").fill(`E2E Tuition ${stamp}`);
   await page.getByLabel("Code").fill(`E${stamp % 100000}`);
   await page.getByRole("button", { name: "Save fee type" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.").last()).toBeVisible();
 
   await page.getByRole("button", { name: "New fee structure" }).click();
   await page.getByLabel("Amount").fill("1000");
   await page.getByRole("button", { name: "Save fee structure" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.").last()).toBeVisible();
 
   await page.goto("/app/fees/invoices");
   await expect(
@@ -855,7 +855,7 @@ test("fees: setup → invoice → record payment → verify → balance update (
     .getByRole("dialog")
     .getByRole("button", { name: "Create invoice" })
     .click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.").last()).toBeVisible();
 
   await page
     .getByRole("link", { name: /^INV-2026-/ })

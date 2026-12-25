@@ -170,6 +170,7 @@
 | 2026-12-25 | **P14-02 (e2e CI fix)** | The platform journey boots its Super Admin through `admin:create`, which loads the whole env schema; the CI e2e job exposed only the three database URLs at job level (the rest were scoped to the “Start backend” step), so the subprocess failed with an env validation error in CI while passing locally (where `.env` exists). The shared backend env is now job-level for the whole e2e job; `NODE_ENV`/`PORT` stay on the server steps so the frontend build keeps its production default and `next start` keeps `-p 3000` | The test subprocess inherits the same configuration the backend runs with — no duplicated secrets in the test |
 | 2026-12-25 | **P14-02 (e2e row match)** | The platform journey selected a school by display name after approval; every e2e run registers a school named “E2E Test School”, so on a database reused across runs (and in CI after the first run) the selector matched several rows (strict-mode violation). The row is now identified by its slug (unique random suffix), and the approve/support/suspend/archive clicks `waitForResponse` on their POST before navigating (a full page load aborts the in-flight mutation) | Deterministic selector + no reload racing an in-flight mutation |
 | 2026-12-25 | **P15-09 / RELEASE v1.0.0** | Product Owner approval recorded (instruction 2026-12-25 to complete the entire P15 release phase) to sign off staging UAT and tag `v1.0.0` after all gates passed: lint, typecheck, 327 unit, 433 integration (incl. §5.3 security acceptance), schema-drift, 20/20 e2e + axe, dependency review/audit, Trivy 0 HIGH/CRITICAL, ZAP baseline 0 FAIL, k6 p95 134.1 ms, images boot, backup/restore rehearsal. Release checklist `docs/RELEASE.md`; known limitations `docs/LIMITATIONS.md` | PO sign-off recorded per P15-09 Verify |
+| 2026-12-25 | **P15 e2e CI fix** | The fees e2e test asserted `getByText("Saved.")` after each of three dialogs; stacked toasts produced two matching nodes and Playwright strict mode failed. Assertions now target the latest toast (`.last()`). The reports test failure was downstream (the fees test aborted before creating an invoice/payment, leaving the fee-collection preview empty). Re-ran `users.spec.ts` locally 10/10 green | Fixes the CI e2e job on `v1.0.0` without product code changes |
 
 
 ## Progress log
@@ -333,6 +334,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-25 | P15-07 | 96f1ddb | `docs/RUNBOOK.md` (migrations, rollback, backup/restore, secret rotation, incident steps, retention) with recorded rehearsal: dump + storage archive restored to clean DB, app booted |
 | 2026-12-25 | P15-08 | 928a574 | `docs/API.md` generated from `docs/openapi.json` (155 operations), `docs/TEST-PLAN.md`, `docs/LIMITATIONS.md`; README handover deliverables table (Business Spec §15) |
 | 2026-12-25 | P15-09 | 9f3d90a | `docs/RELEASE.md` release checklist + UAT sign-off; final gates green; tag `v1.0.0` |
+| 2026-12-25 | P15 e2e fix | — | Fixed strict-mode toast assertion in fees e2e (`.last()`); users spec 10/10 green |
 
 
 ## P0 — Repository, toolchain, verification spikes
