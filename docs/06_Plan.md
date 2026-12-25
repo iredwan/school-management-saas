@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P15-02` · **Last completed:** `P15-01` · **Updated:** 2026-12-25
+**Next task:** `P15-03` · **Last completed:** `P15-02` · **Updated:** 2026-12-25
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -323,6 +323,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-25 | P14-02 (e2e CI fix) | b1e3ae4 | CI e2e job: backend env moved from the “Start backend” step to the job level so the `admin:create` CLI subprocess sees the full config; full Playwright suite 18/18 in CI |
 | 2026-12-25 | P14-02 (e2e row match) | a5feb3f | Platform e2e picks its pending school by the unique random slug (names repeat across runs: every run registers “E2E Test School” → strict-mode violation) and waits for the approve/support/suspend/archive POST responses before navigating; full Playwright suite 18/18 green locally and in CI |
 | 2026-12-25 | P15-01 | 06c1ce0 | `security-acceptance.spec.ts` (16 tests, §5.3 #1–#16) + `docs/SECURITY.md` (threat model, S-01…S-20 mapping, permission keys, crypto params, §5.3 evidence) |
+| 2026-12-25 | P15-02 | 7bf65e1 | `role-permission-matrix.spec.ts` enumerates every AppModule route, validates permission keys against the catalog and generates the role × endpoint matrix (7 tests) |
 
 
 ## P0 — Repository, toolchain, verification spikes
@@ -477,7 +478,7 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 
 ## P15 — Hardening, QA, release
 - [x] **P15-01** Full Business Spec §5.3 security acceptance suite + TRD S-01…S-20 mapping table in `docs/SECURITY.md`. *Verify:* all pass. — ✅ 2026-12-25 06c1ce0
-- [ ] **P15-02** Role/permission matrix test generated from `ROLE_PERMISSIONS` × all endpoints. *Verify:* matrix green.
+- [x] **P15-02** Role/permission matrix test generated from `ROLE_PERMISSIONS` × all endpoints. *Verify:* matrix green. — ✅ 2026-12-25 7bf65e1
 - [ ] **P15-03** Playwright critical journeys (register→verify→setup→student→attendance→invoice→payment→verify→exam→publish→notice→export) + axe on every screen. *Verify:* zero serious/critical a11y violations.
 - [ ] **P15-04** OWASP ZAP baseline on staging; Trivy; `npm audit` gate; dependency review. *Verify:* no High/Critical open.
 - [ ] **P15-05** Performance check: 10k students seed; list p95 ≤ 300 ms; add/adjust indexes. *Verify:* k6 report saved.
