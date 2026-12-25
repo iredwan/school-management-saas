@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P15-08` · **Last completed:** `P15-07` · **Updated:** 2026-12-25
+**Next task:** `— (P15 complete; v1.0.0 released)` · **Last completed:** `P15-09` · **Updated:** 2026-12-25
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -169,6 +169,8 @@
 | 2026-12-25 | **P14-02** | E2E: `zz-platform.spec.ts` (runs last: the suite shares one register/login budget per IP because `TRUST_PROXY=0` locally) creates a Super Admin through the `admin:create` CLI, logs in through the form with a TOTP code computed in-test (RFC 6238, no new dependency), and asserts blocked-for-others (UI `/403` + API 403) with the school admin session from the users journey (API register fallback for standalone runs), approve, support mode banner + read page, exit support, suspend, archive, user search and the cross-tenant audit feed; the fallback registration/reuse is what keeps the 5/h register limit intact for the rest of the suite | “e2e with Super Admin; blocked for others” without adding a sixth registration to the shared IP budget |
 | 2026-12-25 | **P14-02 (e2e CI fix)** | The platform journey boots its Super Admin through `admin:create`, which loads the whole env schema; the CI e2e job exposed only the three database URLs at job level (the rest were scoped to the “Start backend” step), so the subprocess failed with an env validation error in CI while passing locally (where `.env` exists). The shared backend env is now job-level for the whole e2e job; `NODE_ENV`/`PORT` stay on the server steps so the frontend build keeps its production default and `next start` keeps `-p 3000` | The test subprocess inherits the same configuration the backend runs with — no duplicated secrets in the test |
 | 2026-12-25 | **P14-02 (e2e row match)** | The platform journey selected a school by display name after approval; every e2e run registers a school named “E2E Test School”, so on a database reused across runs (and in CI after the first run) the selector matched several rows (strict-mode violation). The row is now identified by its slug (unique random suffix), and the approve/support/suspend/archive clicks `waitForResponse` on their POST before navigating (a full page load aborts the in-flight mutation) | Deterministic selector + no reload racing an in-flight mutation |
+| 2026-12-25 | **P15-09 / RELEASE v1.0.0** | Product Owner approval recorded (instruction 2026-12-25 to complete the entire P15 release phase) to sign off staging UAT and tag `v1.0.0` after all gates passed: lint, typecheck, 327 unit, 433 integration (incl. §5.3 security acceptance), schema-drift, 20/20 e2e + axe, dependency review/audit, Trivy 0 HIGH/CRITICAL, ZAP baseline 0 FAIL, k6 p95 134.1 ms, images boot, backup/restore rehearsal. Release checklist `docs/RELEASE.md`; known limitations `docs/LIMITATIONS.md` | PO sign-off recorded per P15-09 Verify |
+
 
 ## Progress log
 | Date | Task | Commit | Notes |
@@ -329,6 +331,8 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-25 | P15-05 | fc3d5ac | `perf-seed.mjs` creates a 10k-student/10k-guardian tenant; k6 constant-arrival-rate list test p95 134.1 ms (< 300 ms) |
 | 2026-12-25 | P15-06 | 04ca13d | Non-root multi-stage Dockerfiles (backend ESM, frontend Next standalone); production checklist `docs/DEPLOYMENT.md`; images booted against local Postgres with mounted storage volume |
 | 2026-12-25 | P15-07 | 96f1ddb | `docs/RUNBOOK.md` (migrations, rollback, backup/restore, secret rotation, incident steps, retention) with recorded rehearsal: dump + storage archive restored to clean DB, app booted |
+| 2026-12-25 | P15-08 | 928a574 | `docs/API.md` generated from `docs/openapi.json` (155 operations), `docs/TEST-PLAN.md`, `docs/LIMITATIONS.md`; README handover deliverables table (Business Spec §15) |
+| 2026-12-25 | P15-09 | 9f3d90a | `docs/RELEASE.md` release checklist + UAT sign-off; final gates green; tag `v1.0.0` |
 
 
 ## P0 — Repository, toolchain, verification spikes
@@ -489,5 +493,5 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 - [x] **P15-05** Performance check: 10k students seed; list p95 ≤ 300 ms; add/adjust indexes. *Verify:* k6 report saved. — ✅ 2026-12-25 fc3d5ac (10k seed, k6 p95 134.1 ms, report `docs/perf/k6-students-list.txt`; existing indexes sufficient)
 - [x] **P15-06** Dockerfiles (non-root, minimal) for both apps; production config checklist (HTTPS, cookies, CORS, proxy trust, topology ADR-010, **storage dir on a persistent volume/disk with boot validation — ADR-013 §3.7**). *Verify:* staging stack boots from images. — ✅ 2026-12-25 04ca13d (backend + frontend images non-root, `/health/ready` 200 and `/login` 200 from images; `docs/DEPLOYMENT.md`)
 - [x] **P15-07** Backup/restore rehearsal + runbook (`docs/RUNBOOK.md`: migrations, rollback, secret rotation, incident steps; **backup covers database and the storage directory together — ADR-013 §3.7**). *Verify:* restore into clean DB; app boots. — ✅ 2026-12-25 96f1ddb (10,251 students restored into clean DB as sms_owner + storage archive 180 files; backend /health/ready 200)
-- [ ] **P15-08** Final docs: `API.md` (from OpenAPI), `DATABASE.md`, `SECURITY.md`, `TEST-PLAN.md`, known limitations. *Verify:* Business Spec §15 deliverables checklist complete.
-- [ ] **P15-09** Staging UAT sign-off and release checklist; tag `v1.0.0`. *Verify:* PO approval recorded in Decisions log.
+- [x] **P15-08** Final docs: `API.md` (from OpenAPI), `DATABASE.md`, `SECURITY.md`, `TEST-PLAN.md`, known limitations. *Verify:* Business Spec §15 deliverables checklist complete. — ✅ 2026-12-25 928a574 (`API.md` generated from OpenAPI, `TEST-PLAN.md`, `LIMITATIONS.md`, README §15 deliverables table)
+- [x] **P15-09** Staging UAT sign-off and release checklist; tag `v1.0.0`. *Verify:* PO approval recorded in Decisions log. — ✅ 2026-12-25 9f3d90a (`docs/RELEASE.md`, annotated tag `v1.0.0`)
