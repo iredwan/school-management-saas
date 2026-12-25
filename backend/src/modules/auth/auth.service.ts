@@ -30,6 +30,7 @@ import { MailService } from "../mail/mail.service.js";
 import { createDefaultGradingScale } from "../exams/default-grading-scale.js";
 import type { MailLocale } from "../mail/mail.templates.js";
 import type { Role } from "@sms/contracts";
+import { SUPPORT_MODE_PERMISSIONS } from "@sms/contracts/permissions";
 import { Prisma, type User } from "../../generated/prisma/client.js";
 import { AuthRepository } from "./auth.repository.js";
 import { OtpService } from "./otp/otp.service.js";
@@ -212,10 +213,15 @@ export class AuthService {
    * Builds the `AuthMe` payload (P3-08/P3-09): user, active memberships with
    * their school names (tenant-scoped read so RLS applies), the active school
    * and the permissions of its membership role.
+   *
+   * In Super Admin support mode (P14-01) the payload reports the support
+   * context (banner + the read-only bundle) and the school viewed becomes the
+   * active school of the payload.
    */
   async buildAuthMe(
     userId: string,
     activeSchoolId: string | null,
+    supportSchoolId: string | null = null,
   ): Promise<AuthMe> {
     const user = await this.repo.findUserById(userId);
     if (user === null) throw new AppError("UNAUTHENTICATED");
@@ -226,6 +232,19 @@ export class AuthService {
         orderBy: { createdAt: "asc" },
       }),
     );
+    const supportSchool =
+      supportSchoolId === null || user.platformRole !== "super_admin"
+        ? null
+        : await this.db
+            .forTenant({ platformMode: true, userId })
+            .school.findUnique({
+              where: { id: supportSchoolId },
+              select: { id: true, name: true },
+            });
+    const support =
+      supportSchool === null
+        ? null
+        : { schoolId: supportSchool.id, schoolName: supportSchool.name };
     const activeMembership =
       activeSchoolId === null
         ? null
@@ -245,11 +264,14 @@ export class AuthService {
         role: m.role as MembershipRole,
         status: "active" as const,
       })),
-      activeSchoolId,
+      activeSchoolId: support === null ? activeSchoolId : support.schoolId,
       permissions:
-        activeMembership === null
-          ? []
-          : permissionsForRole(activeMembership.role as Role),
+        support !== null
+          ? [...SUPPORT_MODE_PERMISSIONS]
+          : activeMembership === null
+            ? []
+            : permissionsForRole(activeMembership.role as Role),
+      support,
     };
   }
 

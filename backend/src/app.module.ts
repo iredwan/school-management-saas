@@ -30,6 +30,8 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
 import { NoticesModule } from "./modules/notices/notices.module.js";
 import { ReportsModule } from "./modules/reports/reports.module.js";
 import { MembershipsModule } from "./modules/memberships/memberships.module.js";
+import { PlatformModule } from "./modules/platform/platform.module.js";
+import { PlatformAdminGuard } from "./modules/platform/platform-admin.guard.js";
 import { InvitationsModule } from "./modules/memberships/invitations.module.js";
 import { TenantGuard } from "./modules/memberships/tenant.guard.js";
 import { SchedulerModule } from "./scheduler/scheduler.module.js";
@@ -60,6 +62,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     NoticesModule,
     DashboardModule,
     ReportsModule,
+    PlatformModule,
     SchedulerModule,
   ],
   controllers: [HealthController],
@@ -72,6 +75,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: VerifiedEmailGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
+    { provide: APP_GUARD, useClass: PlatformAdminGuard },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })

@@ -107,6 +107,22 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   super_admin: [],
 };
 
+/**
+ * Read-only bundle granted while a Super Admin is in support mode (P14-01,
+ * AppFlow §5.12 "read-only impersonation context"). Support mode never gets a
+ * write permission: every mutation stays refused by `PermissionGuard`.
+ */
+export const SUPPORT_MODE_PERMISSIONS: readonly Permission[] = [
+  "users.read",
+  "students.read",
+  "teachers.read",
+  "attendance.read",
+  "notices.read",
+  "reports.view",
+  "audit.read",
+  "files.read",
+];
+
 export function permissionsForRole(role: Role): Permission[] {
   return [...ROLE_PERMISSIONS[role]];
 }

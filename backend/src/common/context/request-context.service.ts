@@ -11,6 +11,7 @@ import {
   CTX_ROLE,
   CTX_SESSION_ID,
   CTX_SCHOOL_ID,
+  CTX_SUPPORT_MODE,
   CTX_USER_ID,
 } from "./context.constants.js";
 
@@ -20,6 +21,7 @@ export interface RequestContextSnapshot {
   readonly schoolId?: string;
   readonly role?: Role;
   readonly platformMode: boolean;
+  readonly supportMode: boolean;
 }
 
 export interface RequestUserInput {
@@ -77,6 +79,19 @@ export class RequestContextService {
     return this.cls.get<"none" | "super_admin">(CTX_PLATFORM_ROLE);
   }
 
+  /**
+   * Super Admin support mode (P14-01): the session is viewing one school's
+   * workspace read-only. Set by `TenantGuard` from the session, never from
+   * request input.
+   */
+  get supportMode(): boolean {
+    return this.cls.get<boolean>(CTX_SUPPORT_MODE) === true;
+  }
+
+  setSupportMode(active: boolean): void {
+    this.cls.set(CTX_SUPPORT_MODE, active);
+  }
+
   setSession(input: {
     readonly sessionId: string;
     readonly emailVerified: boolean;
@@ -104,6 +119,7 @@ export class RequestContextService {
       schoolId: this.schoolId,
       role: this.role,
       platformMode: this.platformMode,
+      supportMode: this.supportMode,
     };
   }
 

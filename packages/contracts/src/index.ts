@@ -18,3 +18,4 @@ export * from "./notices/index.js";
 export * from "./dashboard/index.js";
 export * from "./audit/index.js";
 export * from "./reports/index.js";
+export * from "./platform/index.js";

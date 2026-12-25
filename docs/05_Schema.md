@@ -140,6 +140,7 @@ Indexes: unique(email); `(platform_role) WHERE platform_role <> 'none'`.
 | user_id | uuid | NOT NULL FK users ON DELETE CASCADE |
 | token_hash | bytea | NOT NULL UNIQUE (`sha256` of cookie token) |
 | active_school_id | uuid | FK schools ON DELETE SET NULL |
+| support_school_id | uuid | FK schools ON DELETE SET NULL; Super Admin support mode (P14-01) — the school viewed read-only in this session, set only by `POST /platform/schools/:id/support` |
 | created_at / last_seen_at | timestamptz | NOT NULL |
 | idle_expires_at / absolute_expires_at | timestamptz | NOT NULL |
 | reauth_at | timestamptz | last password re-authentication (step-up) |

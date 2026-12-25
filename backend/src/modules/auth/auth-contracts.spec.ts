@@ -160,6 +160,7 @@ describe("P3-01: auth request schemas", () => {
       ],
       activeSchoolId: "00000000-0000-7000-8000-000000000002",
       permissions: ["users.read"],
+      support: null,
     };
     expect(AuthMeSchema.parse(me)).toEqual(me);
     expect(AuthStatusSchema.parse({ status: "verification_sent" }).status).toBe(

@@ -6,6 +6,10 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { hasPermission, type Role } from "@sms/contracts";
+import {
+  SUPPORT_MODE_PERMISSIONS,
+  type Permission,
+} from "@sms/contracts/permissions";
 import { RequestContextService } from "../../../common/context/request-context.service.js";
 import { IS_PUBLIC_KEY } from "../../../common/decorators/public.decorator.js";
 import { PERMISSION_KEY } from "../../../common/decorators/require-permission.decorator.js";
@@ -19,6 +23,10 @@ import type { AuthenticatedRequest } from "../auth.types.js";
  * grant that key. The role is read from `school_memberships` through the
  * tenant-scoped client (RLS) using the session's active school — never from
  * request input. Missing active school / membership → 403.
+ *
+ * Support mode (P14-01): a Super Admin viewing one school read-only gets the
+ * fixed `SUPPORT_MODE_PERMISSIONS` bundle only — every write permission is
+ * refused with 403 (the school's own membership row is never consulted).
  */
 @Injectable()
 export class PermissionGuard implements CanActivate {
@@ -47,6 +55,13 @@ export class PermissionGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const auth = request.auth;
     if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+
+    if (this.requestContext.supportMode) {
+      if (!SUPPORT_MODE_PERMISSIONS.includes(required as Permission)) {
+        throw new AppError("FORBIDDEN", "Support mode is read-only.");
+      }
+      return true;
+    }
 
     const schoolId = auth.session.activeSchoolId;
     if (schoolId === null) throw new AppError("FORBIDDEN");

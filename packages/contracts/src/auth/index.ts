@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SupportContextSchema } from "../platform/index.js";
 
 /**
  * Auth request/response contracts (P3-01, TRD §6). Every request schema is a
@@ -110,12 +111,16 @@ export const MeUserSchema = z.strictObject({
 });
 export type MeUser = z.infer<typeof MeUserSchema>;
 
-/** `GET /auth/me` payload (also returned by verify-email / login). */
+/**
+ * `GET /auth/me` payload (also returned by verify-email / login). `support`
+ * is non-null while a Super Admin views one school read-only (P14-01).
+ */
 export const AuthMeSchema = z.strictObject({
   user: MeUserSchema,
   memberships: z.array(MembershipSummarySchema),
   activeSchoolId: z.string().uuid().nullable(),
   permissions: z.array(z.string()),
+  support: SupportContextSchema.nullable(),
 });
 export type AuthMe = z.infer<typeof AuthMeSchema>;
 

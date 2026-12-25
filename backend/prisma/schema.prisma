@@ -262,6 +262,10 @@ model AuthSession {
   tokenHash         Bytes     @unique @map("token_hash")
   activeSchoolId    String?   @map("active_school_id") @db.Uuid
   activeSchool      School?   @relation(fields: [activeSchoolId], references: [id], onDelete: SetNull)
+  // P14-01: Super Admin support mode — the school viewed read-only in this
+  // session (null = no support mode). Never accepted from request input.
+  supportSchoolId   String?   @map("support_school_id") @db.Uuid
+  supportSchool     School?   @relation("AuthSessionSupportSchool", fields: [supportSchoolId], references: [id], onDelete: SetNull)
   lastSeenAt        DateTime  @map("last_seen_at") @db.Timestamptz(6)
   idleExpiresAt     DateTime  @map("idle_expires_at") @db.Timestamptz(6)
   absoluteExpiresAt DateTime  @map("absolute_expires_at") @db.Timestamptz(6)
@@ -375,6 +379,7 @@ model School {
   invitations           UserInvitation[]
   numberSequences       NumberSequence[]
   authSessions          AuthSession[]
+  supportAuthSessions   AuthSession[]  @relation("AuthSessionSupportSchool")
   auditLogs             AuditLog[]
   idempotencyKeys       IdempotencyKey[]
   reportExports         ReportExport[]

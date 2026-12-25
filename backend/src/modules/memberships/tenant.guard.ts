@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Role } from "@sms/contracts";
+import { AuditService } from "../../common/audit/audit.service.js";
 import { RequestContextService } from "../../common/context/request-context.service.js";
 import { IS_PUBLIC_KEY } from "../../common/decorators/public.decorator.js";
 import { SKIP_TENANT_KEY } from "../../common/decorators/skip-tenant.decorator.js";
@@ -25,6 +26,11 @@ import { SessionService } from "../auth/session/session.service.js";
  *    user's sessions (S-19: suspension ends access immediately);
  *  - fills the CLS tenant context (`schoolId`, `role`, `platformMode:false`).
  *
+ * Super Admin support mode (P14-01, S-20): when the session carries
+ * `support_school_id`, the effective school is that id, the membership check
+ * is skipped (the Super Admin is not a member), the CLS is marked
+ * `supportMode` and every support-mode request is audited.
+ *
  * `@Public()` routes and session-only routes marked `@SkipTenant()` pass.
  */
 @Injectable()
@@ -35,6 +41,7 @@ export class TenantGuard implements CanActivate {
     @Inject(RequestContextService)
     private readonly requestContext: RequestContextService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,6 +62,14 @@ export class TenantGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const auth = request.auth;
     if (auth === undefined) throw new AppError("UNAUTHENTICATED");
+
+    const supportSchoolId = auth.session.supportSchoolId ?? null;
+    if (supportSchoolId !== null) {
+      if (auth.user.platformRole !== "super_admin") {
+        throw new AppError("FORBIDDEN");
+      }
+      return this.enterSupportMode(request, auth, supportSchoolId);
+    }
 
     const schoolId = auth.session.activeSchoolId;
     if (schoolId === null) {
@@ -92,6 +107,52 @@ export class TenantGuard implements CanActivate {
     this.requestContext.setUser({
       userId: auth.user.id,
       role: membership.role as Role,
+    });
+    return true;
+  }
+
+  /**
+   * Super Admin support mode (P14-01): the target school comes from the
+   * session (set by `POST /platform/schools/:id/support`), never from request
+   * input. The request runs with the school's own RLS context (read scoped to
+   * that tenant) and `supportMode` marks it read-only for `PermissionGuard`;
+   * every support-mode request is written to the audit trail.
+   */
+  private async enterSupportMode(
+    request: AuthenticatedRequest,
+    auth: NonNullable<AuthenticatedRequest["auth"]>,
+    supportSchoolId: string,
+  ): Promise<boolean> {
+    const school = await this.db
+      .forTenant({ platformMode: true, userId: auth.user.id })
+      .school.findUnique({ where: { id: supportSchoolId } });
+    if (school === null) throw new AppError("FORBIDDEN");
+
+    this.requestContext.setTenant({
+      schoolId: supportSchoolId,
+      platformMode: false,
+    });
+    // Reads behave like a School Admin's (dashboard cards, report scope);
+    // writes stay impossible because PermissionGuard only allows the
+    // read-only support bundle while supportMode is on (see below).
+    this.requestContext.setUser({
+      userId: auth.user.id,
+      role: "school_admin",
+    });
+    this.requestContext.setSupportMode(true);
+
+    const routePath = (request.route as { path?: unknown } | undefined)?.path;
+    await this.audit.record({
+      action: "platform.support_access",
+      schoolId: supportSchoolId,
+      actorUserId: auth.user.id,
+      actorRole: "super_admin",
+      targetType: "school",
+      targetId: supportSchoolId,
+      summary: {
+        method: request.method,
+        path: typeof routePath === "string" ? routePath : request.path,
+      },
     });
     return true;
   }

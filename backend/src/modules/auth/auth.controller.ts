@@ -157,7 +157,11 @@ export class AuthController {
   getMe(@Req() req: Request): Promise<AuthMe> {
     const auth = (req as AuthenticatedRequest).auth;
     if (auth === undefined) throw new AppError("UNAUTHENTICATED");
-    return this.auth.buildAuthMe(auth.user.id, auth.session.activeSchoolId);
+    return this.auth.buildAuthMe(
+      auth.user.id,
+      auth.session.activeSchoolId,
+      auth.session.supportSchoolId ?? null,
+    );
   }
 
   /** Re-sends the verification OTP (cooldown enforced, generic response). */

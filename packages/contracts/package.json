@@ -92,6 +92,10 @@
     "./reports": {
       "types": "./dist/reports/index.d.ts",
       "import": "./dist/reports/index.js"
+    },
+    "./platform": {
+      "types": "./dist/platform/index.d.ts",
+      "import": "./dist/platform/index.js"
     }
   },
   "scripts": {

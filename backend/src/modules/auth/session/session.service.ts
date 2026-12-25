@@ -175,6 +175,22 @@ export class SessionService {
     return this.repo.updateSession(sessionId, { activeSchoolId });
   }
 
+  /**
+   * Enters/leaves Super Admin support mode on one session (P14-01): the
+   * school viewed read-only, or null to leave. Server-side only — the value
+   * is written by the platform service, never read from request input.
+   */
+  async setSupportSchool(
+    sessionId: string,
+    supportSchoolId: string | null,
+  ): Promise<AuthSession> {
+    return this.repo.updateSession(sessionId, { supportSchoolId });
+  }
+
+  findSessionById(sessionId: string): Promise<AuthSession | null> {
+    return this.repo.findSessionById(sessionId);
+  }
+
   listActiveSessions(userId: string): Promise<AuthSession[]> {
     return this.repo.listActiveSessions(userId, new Date());
   }
