@@ -9,6 +9,7 @@ import {
   type Page,
   type Response,
 } from "@playwright/test";
+import { expectNoSeriousA11y } from "./axe";
 import { useEnglishLocale, waitForCode } from "./helpers";
 
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
@@ -248,6 +249,7 @@ test("platform: Super Admin approves, supports, suspends and archives a school; 
   await page.goto("/platform/schools?status=pending");
   const firstRow = page.locator("tbody tr").first();
   await expect(firstRow).toBeVisible();
+  await expectNoSeriousA11y(page, "platform-schools");
   const rowText = await firstRow.innerText();
   const schoolName = rowText.split("\n")[0]?.trim() ?? "";
   // School names repeat across e2e runs (every run registers “E2E Test
@@ -320,6 +322,7 @@ test("platform: Super Admin approves, supports, suspends and archives a school; 
   // --- global user search --------------------------------------------------
   await page.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL(/\/platform\/users/);
+  await expectNoSeriousA11y(page, "platform-users");
   await page.getByLabel("Search users").fill(root.email);
   await expect(
     page.getByRole("row", {
@@ -330,6 +333,7 @@ test("platform: Super Admin approves, supports, suspends and archives a school; 
   // --- cross-tenant audit feed -------------------------------------------
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page).toHaveURL(/\/platform\/audit-logs/);
+  await expectNoSeriousA11y(page, "platform-audit-logs");
   await expect(
     page.getByText("platform.school_approved").first(),
   ).toBeVisible();
