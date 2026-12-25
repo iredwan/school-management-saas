@@ -20,7 +20,7 @@
 - [ ] This plan updated.
 
 ## Current pointer
-**Next task:** `P15-04` · **Last completed:** `P15-03` · **Updated:** 2026-12-25
+**Next task:** `P15-07` · **Last completed:** `P15-06` · **Updated:** 2026-12-25
 
 ## Blockers
 | Date | Blocker | Needed from |
@@ -325,7 +325,9 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 | 2026-12-25 | P15-01 | 06c1ce0 | `security-acceptance.spec.ts` (16 tests, §5.3 #1–#16) + `docs/SECURITY.md` (threat model, S-01…S-20 mapping, permission keys, crypto params, §5.3 evidence) |
 | 2026-12-25 | P15-02 | 7bf65e1 | `role-permission-matrix.spec.ts` enumerates every AppModule route, validates permission keys against the catalog and generates the role × endpoint matrix (7 tests) |
 | 2026-12-25 | P15-03 | ed4e258 | `axe.ts` helper (serious/critical gate) + `zzz-a11y.spec.ts` sweeps public + every application screen (+ platform screens via `zz-platform`); full Playwright suite 20/20 green |
-
+| 2026-12-25 | P15-04 | b4aa099 781566b | Dependency review gate + Dependabot (github-actions + npm with Prisma major ignored) + Trivy image scan in CI + manual ZAP baseline workflow; local ZAP baseline 0 FAIL, Trivy 0 HIGH/CRITICAL after removing npm from runtime images |
+| 2026-12-25 | P15-05 | fc3d5ac | `perf-seed.mjs` creates a 10k-student/10k-guardian tenant; k6 constant-arrival-rate list test p95 134.1 ms (< 300 ms) |
+| 2026-12-25 | P15-06 | 04ca13d | Non-root multi-stage Dockerfiles (backend ESM, frontend Next standalone); production checklist `docs/DEPLOYMENT.md`; images booted against local Postgres with mounted storage volume |
 
 ## P0 — Repository, toolchain, verification spikes
 - [x] **P0-01** Init git repo, root `package.json` (workspaces `packages/*`, `backend`, `frontend`), `.gitignore` (env, generated Prisma, storage-private, dist, .next), `.editorconfig`, `.npmrc` (`save-exact=true`, `engine-strict=true`). *Verify:* `git status` clean after `npm install`. — ✅ 2026-11-11 e82a350
@@ -481,9 +483,9 @@ ow`), orderBy tiebreaker, cursor round-trip URL-safe, malformed tokens (`not-a-t
 - [x] **P15-01** Full Business Spec §5.3 security acceptance suite + TRD S-01…S-20 mapping table in `docs/SECURITY.md`. *Verify:* all pass. — ✅ 2026-12-25 06c1ce0
 - [x] **P15-02** Role/permission matrix test generated from `ROLE_PERMISSIONS` × all endpoints. *Verify:* matrix green. — ✅ 2026-12-25 7bf65e1
 - [x] **P15-03** Playwright critical journeys (register→verify→setup→student→attendance→invoice→payment→verify→exam→publish→notice→export) + axe on every screen. *Verify:* zero serious/critical a11y violations. — ✅ 2026-12-25 ed4e258 (full e2e 20/20 incl. axe sweep over 40+ screens; journey already covered across users.spec tests)
-- [ ] **P15-04** OWASP ZAP baseline on staging; Trivy; `npm audit` gate; dependency review. *Verify:* no High/Critical open.
-- [ ] **P15-05** Performance check: 10k students seed; list p95 ≤ 300 ms; add/adjust indexes. *Verify:* k6 report saved.
-- [ ] **P15-06** Dockerfiles (non-root, minimal) for both apps; production config checklist (HTTPS, cookies, CORS, proxy trust, topology ADR-010, **storage dir on a persistent volume/disk with boot validation — ADR-013 §3.7**). *Verify:* staging stack boots from images.
+- [x] **P15-04** OWASP ZAP baseline on staging; Trivy; `npm audit` gate; dependency review. *Verify:* no High/Critical open. — ✅ 2026-12-25 b4aa099 781566b (ZAP baseline: 0 FAIL / 58 PASS / 10 WARN; Trivy backend+frontend: 0 HIGH/CRITICAL; npm audit 0; dependency-review script green; Dependabot github-actions added)
+- [x] **P15-05** Performance check: 10k students seed; list p95 ≤ 300 ms; add/adjust indexes. *Verify:* k6 report saved. — ✅ 2026-12-25 fc3d5ac (10k seed, k6 p95 134.1 ms, report `docs/perf/k6-students-list.txt`; existing indexes sufficient)
+- [x] **P15-06** Dockerfiles (non-root, minimal) for both apps; production config checklist (HTTPS, cookies, CORS, proxy trust, topology ADR-010, **storage dir on a persistent volume/disk with boot validation — ADR-013 §3.7**). *Verify:* staging stack boots from images. — ✅ 2026-12-25 04ca13d (backend + frontend images non-root, `/health/ready` 200 and `/login` 200 from images; `docs/DEPLOYMENT.md`)
 - [ ] **P15-07** Backup/restore rehearsal + runbook (`docs/RUNBOOK.md`: migrations, rollback, secret rotation, incident steps; **backup covers database and the storage directory together — ADR-013 §3.7**). *Verify:* restore into clean DB; app boots.
 - [ ] **P15-08** Final docs: `API.md` (from OpenAPI), `DATABASE.md`, `SECURITY.md`, `TEST-PLAN.md`, known limitations. *Verify:* Business Spec §15 deliverables checklist complete.
 - [ ] **P15-09** Staging UAT sign-off and release checklist; tag `v1.0.0`. *Verify:* PO approval recorded in Decisions log.
