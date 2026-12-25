@@ -269,3 +269,65 @@ export async function outstandingDuesTotal(
     SELECT COALESCE(SUM(outstanding), 0)::text AS total FROM invoice_balances`;
   return rows[0]?.total ?? "0";
 }
+
+export interface FeeCollectionReportRow {
+  readonly student_id: string;
+  readonly student_code: string;
+  readonly full_name: string;
+  readonly class_name: string | null;
+  readonly section_name: string | null;
+  readonly invoiced: string;
+  readonly paid: string;
+  readonly outstanding: string;
+}
+
+/**
+ * Fee collection & outstanding report rows (P13-01, US-063): one row per
+ * student with server-computed invoiced/paid/outstanding totals read from the
+ * `invoice_balances` view (security_invoker → RLS applies inside the tenant
+ * transaction). Filters are applied in SQL; NULL parameters mean "no filter".
+ * Teacher scope is expressed as the assigned (year, class) sets. Kept in this
+ * file because raw SQL is only allowed here (P1-08b).
+ */
+export async function feeCollectionReportRows(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  args: {
+    readonly academicYearId: string | null;
+    readonly classId: string | null;
+    readonly sectionId: string | null;
+    readonly fromDate: string | null;
+    readonly toDate: string | null;
+    readonly scopeYears: readonly string[] | null;
+    readonly scopeClasses: readonly string[] | null;
+  },
+): Promise<FeeCollectionReportRow[]> {
+  const years = args.scopeYears === null ? null : [...args.scopeYears];
+  const classes = args.scopeClasses === null ? null : [...args.scopeClasses];
+  return tx.$queryRaw<FeeCollectionReportRow[]>`
+    SELECT s.id AS student_id,
+           s.student_code,
+           s.full_name,
+           c.name AS class_name,
+           sec.name AS section_name,
+           COALESCE(SUM(ib.payable), 0)::text AS invoiced,
+           COALESCE(SUM(ib.paid), 0)::text AS paid,
+           COALESCE(SUM(ib.outstanding), 0)::text AS outstanding
+      FROM student_invoices i
+      JOIN invoice_balances ib
+        ON ib.invoice_id = i.id AND ib.school_id = i.school_id
+      JOIN students s ON s.id = i.student_id AND s.school_id = i.school_id
+      LEFT JOIN student_enrollments e
+        ON e.id = i.enrollment_id AND e.school_id = i.school_id
+      LEFT JOIN classes c ON c.id = e.class_id AND c.school_id = e.school_id
+      LEFT JOIN sections sec
+        ON sec.id = e.section_id AND sec.school_id = e.school_id
+     WHERE i.status <> 'void'
+       AND (${args.academicYearId}::uuid IS NULL OR i.academic_year_id = ${args.academicYearId}::uuid)
+       AND (${args.classId}::uuid IS NULL OR e.class_id = ${args.classId}::uuid)
+       AND (${args.sectionId}::uuid IS NULL OR e.section_id = ${args.sectionId}::uuid)
+       AND (${args.fromDate}::date IS NULL OR i.due_date >= ${args.fromDate}::date)
+       AND (${args.toDate}::date IS NULL OR i.due_date <= ${args.toDate}::date)
+       AND (${years}::uuid[] IS NULL OR (e.academic_year_id = ANY(${years}::uuid[]) AND e.class_id = ANY(${classes}::uuid[])))
+     GROUP BY s.id, s.student_code, s.full_name, c.name, sec.name
+     ORDER BY s.full_name ASC, s.id ASC`;
+}

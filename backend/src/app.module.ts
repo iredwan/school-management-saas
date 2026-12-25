@@ -28,6 +28,7 @@ import { TeachersModule } from "./modules/teachers/teachers.module.js";
 import { FilesModule } from "./modules/files/files.module.js";
 import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
 import { NoticesModule } from "./modules/notices/notices.module.js";
+import { ReportsModule } from "./modules/reports/reports.module.js";
 import { MembershipsModule } from "./modules/memberships/memberships.module.js";
 import { InvitationsModule } from "./modules/memberships/invitations.module.js";
 import { TenantGuard } from "./modules/memberships/tenant.guard.js";
@@ -58,6 +59,7 @@ import { SchedulerModule } from "./scheduler/scheduler.module.js";
     FilesModule,
     NoticesModule,
     DashboardModule,
+    ReportsModule,
     SchedulerModule,
   ],
   controllers: [HealthController],
