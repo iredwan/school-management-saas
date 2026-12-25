@@ -389,6 +389,20 @@ jobs:
           tail -n 100 /tmp/e2e-backend.log || true
           tail -n 100 /tmp/e2e-frontend.log || true
 
+  dependency-review:
+    # P15-04 / S-17: exact versions (TRD §1.5), committed lockfile and the
+    # production npm audit gate (no high/critical advisories).
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run dependency:review
+
   audit:
     needs: install
     runs-on: ubuntu-latest
@@ -419,9 +433,19 @@ jobs:
         run: gitleaks git . -v --no-banner
 
   image-scan:
+    # P15-04/P15-06: build both images and fail on any fixable HIGH/CRITICAL
+    # vulnerability (Trivy pinned by digest).
     needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # Stub: trivy runs against built images once Dockerfiles exist (P15-06).
-      - run: echo "image-scan stub — trivy wired in P15-06"
+      - name: Build backend image
+        run: docker build -t sms-backend:ci -f backend/Dockerfile .
+      - name: Build frontend image
+        run: docker build -t sms-frontend:ci -f frontend/Dockerfile .
+      - name: Trivy scan backend image
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock             aquasec/trivy:0.58.0@sha256:b88012e2a0a309d6a8a00463d4e63e5e513377fb74eccbc8f9b0f8f81940ebeb             image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 sms-backend:ci
+      - name: Trivy scan frontend image
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock             aquasec/trivy:0.58.0@sha256:b88012e2a0a309d6a8a00463d4e63e5e513377fb74eccbc8f9b0f8f81940ebeb             image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 sms-frontend:ci
