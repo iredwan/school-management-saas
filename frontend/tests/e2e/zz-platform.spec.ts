@@ -7,6 +7,7 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Response,
 } from "@playwright/test";
 import { useEnglishLocale, waitForCode } from "./helpers";
 
@@ -89,6 +90,15 @@ function createSuperAdmin(): {
   const secret = new URL(uri).searchParams.get("secret") ?? "";
   if (secret === "") throw new Error("no secret in the otpauth URI");
   return { email, password: SUPER_PASSWORD, secret };
+}
+
+/** Resolves with the POST response whose path ends in `suffix`. */
+function waitForPost(page: Page, suffix: string): Promise<Response> {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname.endsWith(suffix),
+  );
 }
 
 async function csrfToken(request: APIRequestContext): Promise<string> {
@@ -240,19 +250,28 @@ test("platform: Super Admin approves, supports, suspends and archives a school; 
   await expect(firstRow).toBeVisible();
   const rowText = await firstRow.innerText();
   const schoolName = rowText.split("\n")[0]?.trim() ?? "";
+  // School names repeat across e2e runs (every run registers “E2E Test
+  // School”), the random slug suffix does not — the row is matched by slug.
+  const schoolSlug = rowText.split("\n")[1]?.trim() ?? "";
   expect(schoolName.length).toBeGreaterThan(0);
+  expect(schoolSlug.length).toBeGreaterThan(0);
 
   // Approve (pending → active). The pending filter drops the row afterwards,
-  // so the school is looked up again by name.
+  // so the school is looked up again by its unique slug — and the mutation
+  // must have completed before that navigation (a reload aborts the request).
+  const approveResponse = waitForPost(page, "/approve");
   await firstRow.getByRole("button", { name: "Approve" }).click();
-  await page.goto(`/platform/schools?search=${encodeURIComponent(schoolName)}`);
+  expect((await approveResponse).ok()).toBe(true);
+  await page.goto(`/platform/schools?search=${encodeURIComponent(schoolSlug)}`);
   const row = page.getByRole("row", {
-    name: new RegExp(escapeRegExp(schoolName)),
+    name: new RegExp(escapeRegExp(schoolSlug)),
   });
   await expect(row.getByText("Active")).toBeVisible();
 
   // --- support mode: read-only context + banner ---------------------------
+  const supportResponse = waitForPost(page, "/support");
   await row.getByRole("button", { name: "Open as support" }).click();
+  expect((await supportResponse).ok()).toBe(true);
   await expect(page).toHaveURL(/\/app\/dashboard/);
   const banner = page.getByTestId("support-banner");
   await expect(banner).toBeVisible();
@@ -270,9 +289,9 @@ test("platform: Super Admin approves, supports, suspends and archives a school; 
   await expect(page).toHaveURL(/\/platform\/schools/);
 
   // --- suspend (reason required) ------------------------------------------
-  await page.getByLabel("Search schools").fill(schoolName);
+  await page.getByLabel("Search schools").fill(schoolSlug);
   const suspendedRow = page.getByRole("row", {
-    name: new RegExp(escapeRegExp(schoolName)),
+    name: new RegExp(escapeRegExp(schoolSlug)),
   });
   await expect(suspendedRow).toBeVisible();
   await suspendedRow.getByRole("button", { name: "Suspend" }).click();
@@ -280,18 +299,22 @@ test("platform: Super Admin approves, supports, suspends and archives a school; 
     .getByRole("dialog")
     .getByLabel("Reason")
     .fill("Platform e2e suspension");
+  const suspendResponse = waitForPost(page, "/suspend");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Suspend" })
     .click();
+  expect((await suspendResponse).ok()).toBe(true);
   await expect(suspendedRow.getByText("Suspended")).toBeVisible();
 
   // --- archive ------------------------------------------------------------
+  const archiveResponse = waitForPost(page, "/archive");
   await suspendedRow.getByRole("button", { name: "Archive" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Archive" })
     .click();
+  expect((await archiveResponse).ok()).toBe(true);
   await expect(suspendedRow.getByText("Archived")).toBeVisible();
 
   // --- global user search --------------------------------------------------
