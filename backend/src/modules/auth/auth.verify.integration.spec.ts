@@ -239,7 +239,7 @@ describe("P3-08: POST /auth/verify-email", () => {
       request(app.getHttpServer()).post("/api/v1/auth/verify-email"),
     ).send({ email: fx.email, code: fx.code });
     expect(again.status).toBe(422);
-    expect((again.body as ErrorEnvelope).error.code).toBe("OTP_EXPIRED");
+    expect((again.body as ErrorEnvelope).error.code).toBe("OTP_INVALID");
   });
 
   it("rejects an expired OTP", async () => {
@@ -291,6 +291,28 @@ describe("P3-08: POST /auth/verify-email", () => {
     });
     expect(res.status).toBe(422);
     expect((res.body as ErrorEnvelope).error.code).toBe("OTP_INVALID");
+  });
+
+  it("answers identically for unknown and already-verified accounts", async () => {
+    const fx = await registerUser("enum-verified", "P308 Enum School");
+    const verify = await withCsrf(
+      request(app.getHttpServer()).post("/api/v1/auth/verify-email"),
+    ).send({ email: fx.email, code: fx.code });
+    expect(verify.status).toBe(200);
+
+    const verifiedAgain = await withCsrf(
+      request(app.getHttpServer()).post("/api/v1/auth/verify-email"),
+    ).send({ email: fx.email, code: "123456" });
+    const unknown = await withCsrf(
+      request(app.getHttpServer()).post("/api/v1/auth/verify-email"),
+    ).send({
+      email: `p308-no-such-${runId}@example.test`,
+      code: "123456",
+    });
+    expect(verifiedAgain.status).toBe(unknown.status);
+    expect((verifiedAgain.body as ErrorEnvelope).error).toEqual(
+      (unknown.body as ErrorEnvelope).error,
+    );
   });
 });
 

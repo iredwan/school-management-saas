@@ -485,6 +485,20 @@ describe("P13-01: report queries", () => {
     expect(past.totals.outstanding).toBe("0.00");
   });
 
+  it("restricts the fee report to school admins and accountants", async () => {
+    const teacherRes = await fx.authed(
+      request(fx.app.getHttpServer()).get("/api/v1/reports/fees"),
+      teacherSid,
+    );
+    expect(teacherRes.status).toBe(403);
+    expect((teacherRes.body as { error?: { code?: string } }).error?.code).toBe(
+      "FORBIDDEN",
+    );
+    const accountant = await addMember("p13-accountant", "accountant");
+    const report = await getReport<FeeReport>("fees", accountant.sid);
+    expect(report.totals.students).toBeGreaterThanOrEqual(0);
+  });
+
   it("result summary: totals reconcile and the exam filter narrows the rows", async () => {
     const report = await getReport<ResultReport>("results");
     expect(report.items).toHaveLength(3);

@@ -502,6 +502,36 @@ describe("P3-11: GET /auth/google/callback", () => {
     expect(accounts.rows[0].n).toBe(1);
   });
 
+  it("never signs a Super Admin in via Google without TOTP", async () => {
+    const email = `p311-super-admin-${runId}@example.test`;
+    const inserted = await ownerRun(
+      {},
+      `INSERT INTO users (email, name, email_verified_at, platform_role)
+       VALUES ($1, 'Super Admin', now(), 'super_admin') RETURNING id`,
+      [email],
+    );
+    const userId = inserted.rows[0].id as string;
+    fakeGoogle.claims = {
+      sub: `sub-super-${runId}`,
+      email,
+      email_verified: true,
+    };
+    const flow = await startFlow();
+    const res = await callback({ code: "fake-code", state: flow.state });
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(
+      "http://localhost:3000/auth/error?code=google_failed",
+    );
+    expect(hasSessionCookie(res)).toBe(false);
+    const sessions = await ownerRun(
+      { platformMode: true },
+      `SELECT count(*)::int AS n FROM auth_sessions
+       WHERE user_id = $1 AND revoked_at IS NULL`,
+      [userId],
+    );
+    expect(sessions.rows[0].n).toBe(0);
+  });
+
   it("maps the provider error=access_denied to the frontend error page", async () => {
     const res = await callback({ error: "access_denied" });
     expect(res.status).toBe(302);

@@ -1,20 +1,38 @@
 import { type ExecutionContext } from "@nestjs/common";
 import { ThrottlerModule } from "@nestjs/throttler";
 
-/** Trackers keyed by the request's account email when present, else IP. */
-function accountTracker(req: Record<string, unknown>): string {
+function requestEmail(req: Record<string, unknown>): string {
   const body = req.body as Record<string, unknown> | undefined;
-  const email =
-    typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (email.length > 0) return "account:" + email;
-  const ip = typeof req.ip === "string" ? req.ip : "unknown";
-  return "ip:" + ip;
+  return typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
 }
 
-const ACCOUNT_TRACKED: ReadonlySet<string> = new Set([
-  "loginAccount",
-  "otpSend",
-]);
+function requestIp(req: Record<string, unknown>): string {
+  return typeof req.ip === "string" ? req.ip : "unknown";
+}
+
+/** OTP send limits are per account email (TRD §3.6). */
+function emailTracker(req: Record<string, unknown>): string {
+  const email = requestEmail(req);
+  if (email.length > 0) return "account:" + email;
+  return "ip:" + requestIp(req);
+}
+
+/**
+ * Login account limit is keyed by email + client IP so an attacker from one
+ * address cannot lock a victim out of their account from another address.
+ */
+function loginAccountTracker(req: Record<string, unknown>): string {
+  const email = requestEmail(req);
+  if (email.length > 0) return `account:${email}:ip:${requestIp(req)}`;
+  return "ip:" + requestIp(req);
+}
+
+const TRACKERS: Readonly<
+  Record<string, (req: Record<string, unknown>) => string>
+> = {
+  loginAccount: loginAccountTracker,
+  otpSend: emailTracker,
+};
 import { RATE_LIMITS, type RateLimitProfileName } from "./throttle.config.js";
 import { rateLimitApplies } from "./throttler.guard.js";
 
@@ -25,15 +43,20 @@ import { rateLimitApplies } from "./throttler.guard.js";
  */
 export const AppThrottlerModule = ThrottlerModule.forRoot({
   throttlers: (Object.keys(RATE_LIMITS) as RateLimitProfileName[]).map(
-    (name) => ({
-      name,
-      limit: RATE_LIMITS[name].limit,
-      ttl: RATE_LIMITS[name].ttl,
-      skipIf: (context: ExecutionContext): boolean =>
-        !rateLimitApplies(name, context),
-      ...(ACCOUNT_TRACKED.has(name)
-        ? { getTracker: (req: Record<string, unknown>) => accountTracker(req) }
-        : {}),
-    }),
+    (name) => {
+      const tracker = TRACKERS[name];
+      return {
+        name,
+        limit: RATE_LIMITS[name].limit,
+        ttl: RATE_LIMITS[name].ttl,
+        skipIf: (context: ExecutionContext): boolean =>
+          !rateLimitApplies(name, context),
+        ...(tracker === undefined
+          ? {}
+          : {
+              getTracker: (req: Record<string, unknown>) => tracker(req),
+            }),
+      };
+    },
   ),
 });

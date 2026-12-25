@@ -103,6 +103,7 @@ export class FilesController {
       { schoolId, userId: requireUser(user) },
       schoolId,
       requireUuid(id),
+      { userId: requireUser(user), role: user.role },
     );
   }
 
@@ -122,6 +123,7 @@ export class FilesController {
       schoolId,
       requireUuid(id),
       typeof variant === "string" ? variant : undefined,
+      { userId: requireUser(user), role: user.role },
     );
     res.setHeader("Content-Type", file.mimeType);
     res.setHeader("Content-Length", String(file.bytes));
@@ -151,6 +153,7 @@ export class FilesController {
       { schoolId, userId: requireUser(user) },
       schoolId,
       requireUuid(id),
+      { userId: requireUser(user), role: user.role },
     );
   }
 }

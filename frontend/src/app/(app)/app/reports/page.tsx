@@ -152,6 +152,14 @@ export default function ReportsPage() {
   const [exportOpen, setExportOpen] = React.useState(false);
 
   const canExport = me?.permissions.includes("reports.export") === true;
+  const activeRole = me?.memberships.find(
+    (membership) => membership.schoolId === me.activeSchoolId,
+  )?.role;
+  const canViewFinance =
+    activeRole === "school_admin" || activeRole === "accountant";
+  const reportCards = REPORT_CARDS.filter(
+    (card) => card.type !== "fees" || canViewFinance,
+  );
 
   const years = useAcademicYears({ pageSize: 100 });
   const classes = useClasses({ pageSize: 100 });
@@ -276,7 +284,7 @@ export default function ReportsPage() {
         <TabsContent value="reports">
           <div className="flex flex-col gap-6">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {REPORT_CARDS.map((card) => (
+              {reportCards.map((card) => (
                 <button
                   key={card.type}
                   type="button"

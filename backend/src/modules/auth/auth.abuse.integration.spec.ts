@@ -235,20 +235,29 @@ describe("P3-13: rate limits (TRD §3.6)", () => {
     expect(blocked.headers["retry-after"]).toBeDefined();
   });
 
-  it("blocks the 11th login attempt for one account across different IPs", async () => {
-    const email = `p313-rl-account-${runId}@example.test`;
+  it("does not let one IP lock an account out for a legitimate IP", async () => {
+    const victim = await registerAndVerify("lockout");
+    const attackerIp = nextIp();
     for (let i = 0; i < 10; i += 1) {
       const res = await withCsrf(
         request(app.getHttpServer()).post("/api/v1/auth/login"),
-        nextIp(),
-      ).send(loginBody(email, PW_OTHER));
+        attackerIp,
+      ).send(loginBody(victim.email, PW_OTHER));
       expect(res.status).toBe(401);
     }
+    // The attacker IP is blocked (per-IP login limit) ...
     const blocked = await withCsrf(
       request(app.getHttpServer()).post("/api/v1/auth/login"),
-      nextIp(),
-    ).send(loginBody(email, PW_OTHER));
+      attackerIp,
+    ).send(loginBody(victim.email, PW_GOOD));
     expect(blocked.status).toBe(429);
+    // ... but the real user on another IP can still sign in.
+    const victimIp = nextIp();
+    const legit = await withCsrf(
+      request(app.getHttpServer()).post("/api/v1/auth/login"),
+      victimIp,
+    ).send(loginBody(victim.email, PW_GOOD));
+    expect(legit.status).toBe(200);
   });
 
   it("limits registration to 5 per hour per IP", async () => {

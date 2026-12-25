@@ -347,8 +347,9 @@ export class AuthService {
     meta: ClientMeta & { readonly csrfToken: string },
   ): Promise<VerifyEmailResult> {
     const user = await this.repo.findUserByEmail(input.email);
-    if (user === null) {
-      // Unknown email: same shape as a wrong code, no OTP state disclosed.
+    if (user === null || user.emailVerifiedAt !== null) {
+      // Unknown email and already-verified accounts answer identically so the
+      // endpoint cannot be used to enumerate accounts.
       throw new AppError("OTP_INVALID", "Incorrect code.");
     }
     await this.otp.verify(user.id, input.code);
@@ -813,6 +814,19 @@ export class AuthService {
 
     const userId = await this.resolveGoogleUser(claims);
     if (userId === null) return errorRedirect("account_exists_unverified");
+
+    // Super Admin accounts must always pass the TOTP/recovery-code step
+    // (D-4); Google identity alone is never a second-factor bypass.
+    const account = await this.repo.findUserById(userId);
+    if (account?.platformRole === "super_admin") {
+      await this.recordAudit({
+        action: "auth.login_failed",
+        actorUserId: userId,
+        actorRole: "super_admin",
+        summary: { reason: "google_totp_required" },
+      });
+      return errorRedirect("google_failed");
+    }
 
     const activeSchoolId = await this.chooseActiveSchool(userId);
     const created = await this.sessions.create({

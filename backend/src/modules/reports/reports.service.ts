@@ -384,6 +384,11 @@ export class ReportsService {
       readonly search?: string | undefined;
     },
   ): Promise<{ rows: FeeReportRow[]; totals: FeeReportTotals }> {
+    // Finance reports are restricted to school admins and accountants; the
+    // `reports.view` permission is also granted to teachers for other reports.
+    if (caller.role !== "school_admin" && caller.role !== "accountant") {
+      throw new AppError("FORBIDDEN");
+    }
     const scope = await this.resolveScope(ctx, caller);
     let rows = await this.repo.feeRows(ctx, {
       academicYearId: filters.academicYearId,

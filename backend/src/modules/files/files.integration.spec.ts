@@ -389,10 +389,76 @@ describe("P6-05: authorised download, delete and audit", () => {
       `/api/v1/files/${id}`,
     );
     expect(denied.status).toBe(403);
+    // An unlinked file uploaded by someone else is not readable by id alone.
+    const hidden = await fx.authed(
+      request(server()).get(`/api/v1/files/${id}`),
+      teacher.sid,
+    );
+    expect(hidden.status).toBe(404);
+    // A file linked to a notice/student the teacher may see is readable.
+    await fx.ownerRun(
+      { schoolId: adminA.schoolId, userId: adminA.userId },
+      `UPDATE file_assets
+       SET linked_entity_type = 'notice',
+           linked_entity_id = '00000000-0000-0000-0000-000000000001'
+       WHERE id = $1`,
+      [id],
+    );
     const allowed = await fx.authed(
       request(server()).get(`/api/v1/files/${id}`),
       teacher.sid,
     );
     expect(allowed.status).toBe(200);
+  });
+
+  it("restricts an accountant to own uploads for delete and linked reads", async () => {
+    const accountant = await fx.registerPlainUser("files-accountant");
+    await fx.ownerRun(
+      { schoolId: adminA.schoolId, userId: adminA.userId },
+      `INSERT INTO school_memberships (school_id, user_id, role) VALUES ($1, $2, 'accountant')`,
+      [adminA.schoolId, accountant.userId],
+    );
+    const activate = await fx.postWithCsrf(
+      accountant.sid,
+      "/api/v1/auth/active-school",
+      { schoolId: adminA.schoolId },
+    );
+    expect(activate.status).toBe(200);
+
+    const adminFile = await upload(
+      adminA.sid,
+      await makePng(40, 40),
+      "admin-doc.png",
+      {},
+      "image/png",
+    );
+    const adminFileId = (adminFile.body as SuccessEnvelope<FileAsset>).data.id;
+    const deniedDelete = await fx.sendWithCsrf(
+      "delete",
+      accountant.sid,
+      `/api/v1/files/${adminFileId}`,
+    );
+    expect(deniedDelete.status).toBe(403);
+    const hiddenRead = await fx.authed(
+      request(server()).get(`/api/v1/files/${adminFileId}`),
+      accountant.sid,
+    );
+    expect(hiddenRead.status).toBe(404);
+
+    const own = await upload(
+      accountant.sid,
+      await makePng(40, 40),
+      "own-doc.png",
+      {},
+      "image/png",
+    );
+    expect(own.status).toBe(201);
+    const ownId = (own.body as SuccessEnvelope<FileAsset>).data.id;
+    const ownDelete = await fx.sendWithCsrf(
+      "delete",
+      accountant.sid,
+      `/api/v1/files/${ownId}`,
+    );
+    expect(ownDelete.status).toBe(200);
   });
 });

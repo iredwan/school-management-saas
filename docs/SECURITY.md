@@ -114,3 +114,24 @@ route in the real `AppModule` and asserts the role × endpoint matrix derived fr
   secrets per the RUNBOOK; rotating `SESSION_SECRET` invalidates active sessions.
 - Incident response: revoke sessions by suspending users / updating `auth_sessions.revoked_at`,
   roll secrets, preserve audit logs (append-only).
+
+## 7. Post-release security hardening (2026-12-25)
+
+- **Super Admin Google login:** `GET /auth/google/callback` refuses to create a
+  session for `platform_role = super_admin`; those accounts must authenticate
+  with password + TOTP/recovery code (`google_failed` redirect, `auth.login_failed`
+  audit `google_totp_required`).
+- **Fee reports:** `GET /reports/fees` (and fee CSV exports) are restricted in
+  the service to `school_admin` and `accountant`; teachers keep `reports.view`
+  for the non-financial reports only. The UI hides the fee report card for
+  other roles.
+- **File access:** non-admin reads are limited to own uploads or files linked
+  to entity types the role may view (teacher: student/teacher/notice;
+  accountant: student/notice); unlinked files return 404 to non-owners.
+  Deletes are limited to the uploader or a school admin, so an accountant can
+  no longer delete another user's file.
+- **Login lockout resistance:** the per-account login throttle is keyed by
+  email + client IP. The per-IP limit still blocks brute force from one
+  address without letting an attacker lock a victim out from another IP.
+- **verify-email enumeration parity:** unknown emails and already-verified
+  accounts return the same `OTP_INVALID` response and message.

@@ -10,6 +10,7 @@ import {
   type FileVariantLabel,
 } from "@sms/contracts";
 import { fileTypeFromFile } from "file-type";
+import type { Role } from "@sms/contracts/permissions";
 import { APP_CONFIG, type AppConfig } from "../../config/env.schema.js";
 import { AppError } from "../../common/errors/app-error.js";
 import { AuditService } from "../../common/audit/audit.service.js";
@@ -40,6 +41,44 @@ const IMAGE_MIME_TYPES: ReadonlySet<string> = new Set([
   "image/png",
   "image/webp",
 ]);
+
+export interface FileCaller {
+  readonly userId: string;
+  readonly role: Role | undefined;
+}
+
+/** Linked entity types a non-admin role may read without owning the upload. */
+const LINKED_READ_TYPES: Readonly<Record<string, ReadonlySet<string>>> = {
+  teacher: new Set(["student", "teacher", "notice"]),
+  accountant: new Set(["student", "notice"]),
+};
+
+function canReadFile(
+  row: {
+    readonly uploadedById: string;
+    readonly linkedEntityType: string | null;
+    readonly linkedEntityId: string | null;
+  },
+  caller: FileCaller,
+): boolean {
+  if (caller.role === "school_admin" || caller.role === "super_admin") {
+    return true;
+  }
+  if (row.uploadedById === caller.userId) return true;
+  if (row.linkedEntityType === null || row.linkedEntityId === null) {
+    return false;
+  }
+  const allowed =
+    caller.role === undefined ? undefined : LINKED_READ_TYPES[caller.role];
+  return allowed?.has(row.linkedEntityType) ?? false;
+}
+
+function canDeleteFile(
+  row: { readonly uploadedById: string },
+  caller: FileCaller,
+): boolean {
+  return caller.role === "school_admin" || row.uploadedById === caller.userId;
+}
 
 function sha256(data: Buffer): Uint8Array<ArrayBuffer> {
   const digest = createHash("sha256").update(data).digest();
@@ -270,9 +309,16 @@ export class FilesService {
     }
   }
 
-  async get(ctx: TenantCtx, schoolId: string, id: string): Promise<FileAsset> {
+  async get(
+    ctx: TenantCtx,
+    schoolId: string,
+    id: string,
+    caller: FileCaller,
+  ): Promise<FileAsset> {
     const row = await this.repo.findById(ctx, schoolId, id);
-    if (row === null) throw new AppError("NOT_FOUND");
+    if (row === null || !canReadFile(row, caller)) {
+      throw new AppError("NOT_FOUND");
+    }
     return toFileAsset(row);
   }
 
@@ -285,6 +331,7 @@ export class FilesService {
     schoolId: string,
     id: string,
     variant: string | undefined,
+    caller: FileCaller,
   ): Promise<{
     readonly stream: NodeJS.ReadableStream;
     readonly bytes: number;
@@ -292,7 +339,9 @@ export class FilesService {
     readonly fileName: string;
   }> {
     const row = await this.repo.findById(ctx, schoolId, id);
-    if (row === null || row.status !== "ready") throw new AppError("NOT_FOUND");
+    if (row === null || row.status !== "ready" || !canReadFile(row, caller)) {
+      throw new AppError("NOT_FOUND");
+    }
 
     let storageKey = row.storageKey;
     if (variant !== undefined && variant !== "") {
@@ -322,7 +371,13 @@ export class FilesService {
     ctx: TenantCtx,
     schoolId: string,
     id: string,
+    caller: FileCaller,
   ): Promise<FileDeleted> {
+    const existing = await this.repo.findById(ctx, schoolId, id);
+    if (existing === null) throw new AppError("NOT_FOUND");
+    if (!canDeleteFile(existing, caller)) {
+      throw new AppError("FORBIDDEN");
+    }
     const purgeAfter = new Date(
       Date.now() + FILE_PURGE_RETENTION_DAYS * 24 * 60 * 60 * 1000,
     );
